@@ -76,6 +76,10 @@ If this tool helps your research or teaching, please cite it (see `CITATION.cff`
 
 > Roshandel, E. (2026). *Mechanical Counter Designer* (v1.4.0) [Computer software]. https://github.com/emadroshandel/mechanical-counter-designer
 
+## Acknowledgements
+
+Designed and built by Emad Roshandel together with [Claude](https://claude.ai) (Anthropic), which wrote much of the code, calculations and tests.
+
 ## Licence
 
-MIT © 2026 Emad Roshandel. Includes IBM Plex Sans and IBM Plex Mono (SIL Open Font License 1.1) three.js (MIT) and manifold-3d (Apache-2.0). Material data are typical screening values; verify them with your supplier before production.
+MIT © 2026 Emad Roshandel. Includes IBM Plex Sans and IBM Plex Mono (SIL Open Font License 1.1), three.js (MIT) and manifold-3d (Apache-2.0). Material data are typical screening values; verify them with your supplier before production.
