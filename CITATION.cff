@@ -1,0 +1,19 @@
+cff-version: 1.4.0
+message: "If you use this software in your work, please cite it as below."
+title: "Mechanical Counter Designer: a browser-based design tool for transfer-pinion, Geneva and dial-register mechanical counters"
+type: software
+authors:
+  - family-names: Roshandel
+    given-names: Emad
+license: MIT
+version: 1.4.0
+date-released: 2026-11-14
+repository-code: "https://github.com/emadroshandel/mechanical-counter-designer"
+url: "https://emadroshandel.github.io/mechanical-counter-designer/"
+keywords:
+  - mechanical counter
+  - odometer
+  - Geneva mechanism
+  - involute gears
+  - mechanism design
+  - DXF

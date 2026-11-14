@@ -1,0 +1,40 @@
+{
+  "name": "mechanical-counter-designer",
+  "version": "1.4.0",
+  "description": "Free browser app to design mechanical counters (odometer transfer-pinion, Geneva drive, dial register): gear calculations with theory, DXF drawings, 3D exploded view, STL.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/smoke.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0",
+    "manifold-3d": "3.5.5"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "@fontsource/ibm-plex-sans": "^5.2.0",
+    "@fontsource/ibm-plex-mono": "^5.2.0"
+  },
+  "license": "MIT",
+  "homepage": "https://emadroshandel.github.io/mechanical-counter-designer/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/emadroshandel/mechanical-counter-designer.git"
+  },
+  "author": "Emad Roshandel",
+  "keywords": [
+    "mechanical counter",
+    "odometer",
+    "geneva drive",
+    "gear calculator",
+    "involute gear",
+    "dxf",
+    "three.js",
+    "mechanism design",
+    "machine design",
+    "engineering calculator",
+    "cad",
+    "stl"
+  ]
+}

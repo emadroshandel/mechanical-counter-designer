@@ -1,0 +1,14 @@
+# Mechanical Counter Designer: open to all search engines and AI assistants' crawlers.
+User-agent: *
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+User-agent: ClaudeBot
+Allow: /
+User-agent: PerplexityBot
+Allow: /
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://emadroshandel.github.io/mechanical-counter-designer/sitemap.xml
