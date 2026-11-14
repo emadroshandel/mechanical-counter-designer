@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mechanical Counter Designer: odometer, Geneva &amp; gear-train counter calculator with DXF and 3D</title>
+<meta name="description" content="Free, open-source web app to design mechanical counters: odometer (transfer-pinion) drum counters, Geneva-drive counters and meter-style dial registers. Sizes gears and every part from your envelope, explains the theory, exports 2D DXF drawings, STL and an animated 3D exploded view.">
+<meta name="author" content="Emad Roshandel">
+<meta name="theme-color" content="#14202c">
+<meta name="color-scheme" content="light">
+<link rel="canonical" href="https://emadroshandel.github.io/mechanical-counter-designer/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='7' width='28' height='18' rx='3' fill='%232a5d93'/%3E%3Crect x='5' y='10' width='6' height='12' rx='1' fill='%23fff'/%3E%3Crect x='13' y='10' width='6' height='12' rx='1' fill='%23fff'/%3E%3Crect x='21' y='10' width='6' height='12' rx='1' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Mechanical Counter Designer: design odometer, Geneva and dial counters">
+<meta property="og:description" content="Enter your space and requirements; get gear calculations with theory, DXF drawings of every part and an animated 3D exploded assembly. Free and open source.">
+<meta property="og:url" content="https://emadroshandel.github.io/mechanical-counter-designer/">
+<meta property="og:image" content="https://emadroshandel.github.io/mechanical-counter-designer/og-image.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Mechanical Counter Designer","softwareVersion":"1.4.0",
+"alternateName":["Odometer counter design calculator","Geneva drive counter designer","Mechanical register gear-train calculator"],
+"description":"Browser-based engineering tool that designs complete mechanical counters (transfer-pinion odometer drums, Geneva-drive drum counters and meter-style dial registers) from the available envelope, with involute gear calculations, kinematic interference checks, strength and speed limits, 2D DXF part drawings, STL export and an animated 3D exploded view.",
+"applicationCategory":"DesignApplication","applicationSubCategory":"Mechanical engineering / CAD",
+"operatingSystem":"Any (runs in a web browser, works offline)","isAccessibleForFree":true,
+"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},
+"url":"https://emadroshandel.github.io/mechanical-counter-designer/",
+"codeRepository":"https://github.com/emadroshandel/mechanical-counter-designer",
+"license":"https://opensource.org/licenses/MIT",
+"author":{"@type":"Person","name":"Emad Roshandel","url":"https://github.com/emadroshandel"},
+"screenshot":"https://emadroshandel.github.io/mechanical-counter-designer/og-image.png",
+"featureList":["Transfer-pinion (odometer) drum counter design","Geneva drive counter design with motion law","Dial register (utility-meter) gear train design","Involute gears with profile shift and contact ratio","Worm, spur, direct and spring-return push-button ratchet input stages","Helical compression and torsion spring design (Shigley, Gerber fatigue, buckling, surge)","Heart-cam zero reset","Lewis bending, carry-impact and speed-limit calculations","DXF R12 drawings of every part","3D assembly, exploded view, counting animation and STL export","Manufacturing plan: tolerance-compensated, watertight STL files for injection moulding, FDM, SLA and SLS","Shaft deflection, pin strength and part wall-thickness durability audit","Printable calculation report with theory and references"]}
+</script>
+<style>
+/*FONTS*/
+:root{--ease-out:cubic-bezier(.23,1,.32,1);--ease:cubic-bezier(.25,.1,.25,1);--t-press:140ms;--t-ui:180ms;--mono:"Plex Mono",ui-monospace,Consolas,monospace;--sans:"Plex Sans","Segoe UI",system-ui,sans-serif;--surface2:#eef2f7;--ink:#17212b;--muted:#5b6774;--line:#d9dee5;--bg:#f4f6f9;--card:#fff;--acc:#1f5fa8;--acc2:#e8f0fa;--ok:#1f7a4d;--warn:#9a6212;--fail:#c0392b;--hdr:#14202c}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font:14px/1.5 var(--sans);color:var(--ink);background:var(--bg);font-feature-settings:"kern"}
+::selection{background:#cfe0f5;color:#0e1a26}
+html{accent-color:var(--acc);caret-color:var(--acc);scrollbar-color:#b8c4d1 transparent;scrollbar-width:thin}
+p,li,dd,figcaption,.note{text-wrap:pretty}h1,h2,h3,legend{text-wrap:balance}
+header{height:54px;background:var(--hdr);color:#e9eef4;display:flex;align-items:center;gap:16px;padding:0 16px}
+header .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;letter-spacing:.2px}
+header .logo svg{width:28px;height:28px}
+header #projTitle{color:#9fb3c8;font-weight:500;border-left:1px solid #33475b;padding-left:14px}
+header #status{margin-left:auto;font-size:12.5px;color:#c9d6e3}
+header button{background:#22374c;color:#e9eef4;border:1px solid #33506d;border-radius:6px;padding:6px 11px;cursor:pointer;font:inherit;font-size:12.5px}
+header button:hover{background:#2c4762}
+header button,.btn,.mini,.tab,.pi{transition:background-color var(--t-ui) var(--ease),border-color var(--t-ui) var(--ease),color var(--t-ui) var(--ease),transform var(--t-press) var(--ease-out)}
+header button:active,.btn:active,.mini:active{transform:scale(.97)}
+.mini:hover{background:var(--acc2);border-color:#8fb0d8}
+.btn.sec:hover{background:var(--acc2)}
+.tab:hover:not(.on){color:var(--ink);background:#f3f6fa}
+.btn[aria-busy=true]{cursor:progress}
+.btn[aria-busy=true] .spin{display:inline-block}
+.spin{display:none;width:14px;height:14px;margin:-2px 8px -2px 0;border:2px solid #ffffff66;border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pane{transition:opacity var(--t-ui) var(--ease)}
+body.busy .pane.on{opacity:.55;transition-delay:160ms}
+.inp{display:flex;align-items:center;border:1px solid #c9d1db;border-radius:6px;background:#fff}
+.inp:focus-within{border-color:#2f7fd6;box-shadow:0 0 0 3px #2f7fd633}
+.inp input{width:100%;border:0!important;background:transparent;min-width:0;font-family:var(--mono);font-size:13px}
+.inp input:focus-visible{outline:none}
+.inp .unit{padding:0 8px 0 2px;color:var(--muted);font-size:12px;white-space:nowrap}
+.inp:has(input[aria-invalid=true]){border-color:var(--fail);background:#fff6f5}
+.ico.ok{color:var(--ok)}.ico.warn{color:#9a6212}.ico.fail{color:var(--fail)}
+.undo{display:none;font-size:12.5px;color:var(--muted);align-items:center;gap:6px}.undo.on{display:flex}
+.errpanel{background:#fff6f5;border:1px solid #f0b4ad;border-radius:12px;padding:14px 18px}
+.app{display:grid;grid-template-columns:340px 1fr;height:calc(100% - 54px)}
+aside{overflow:auto;border-right:1px solid var(--line);background:#fbfcfd;padding:10px 12px 80px}
+aside .run{position:sticky;top:0;z-index:2;background:#fbfcfd;padding:4px 0 8px;display:flex;gap:8px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:7px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
+.btn.sec{background:#fff;color:var(--acc);border:1px solid #b9cde6}
+.btn:hover{filter:brightness(1.07)}
+fieldset{border:1px solid var(--line);border-radius:10px;margin:0 0 12px;padding:8px 10px 6px;background:#fff}
+legend{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--acc);padding:0 6px}
+.fld{display:grid;grid-template-columns:1fr 128px;align-items:center;gap:4px 8px;margin:5px 0}
+.fld .lab{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#2d3a46}
+.fld .lab label{cursor:pointer}
+.qhelp{flex:none;width:24px;height:24px;margin:-3px 0;padding:0;border-radius:50%;border:1px solid #9fb3c8;background:#fff;color:var(--acc);font:600 13px/22px var(--sans);cursor:pointer;position:relative;transition:background-color var(--t-ui) var(--ease),border-color var(--t-ui) var(--ease)}
+.qhelp::after{content:"";position:absolute;inset:-4px}
+.qhelp:hover,.qhelp[aria-expanded=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.helpbox{grid-column:1/-1;background:#f4f8fd;border:1px solid #d5e3f3;border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.45;color:#25313d}
+.helpbox p{margin:0}.helpbox p+p{margin-top:5px}
+.fld small{grid-column:1/-1;color:#4f5b67;font-size:12px;margin-top:-3px}
+.fld input,.fld select{width:100%;padding:5px 7px;border:1px solid #c9d1db;border-radius:6px;font:inherit;font-size:12.5px;background:#fff}
+.fld.dim .lab label{color:var(--muted)}.fld.dim select{opacity:.55}
+.fld.chk{grid-template-columns:1fr 20px}.fld.chk .lab{order:0}.fld.chk input{width:16px;height:16px}
+#f_project,#f_topology{grid-column:1/-1}
+.fld:has(#f_project),.fld:has(#f_topology){grid-template-columns:1fr}
+.fld .ferr:empty{display:none}
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.tabs{display:flex;gap:2px;padding:8px 14px 0;border-bottom:1px solid var(--line);background:#fff}
+.tab{padding:9px 16px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;cursor:pointer;color:var(--muted);font-weight:600}
+.tab.on{color:var(--acc);border-color:var(--line);background:var(--bg);margin-bottom:-1px}
+.pane{display:none;flex:1;min-height:0;overflow:auto;padding:16px 20px}
+.pane.on{display:block}
+#busy{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+/* overview */
+.hero{display:flex;justify-content:space-between;align-items:center;gap:20px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px}
+.hero h2{margin:0 0 4px;font-size:20px;letter-spacing:-.01em}.hero p{margin:0;color:var(--muted)}
+.odo{display:flex;gap:3px;background:#0b1118;padding:6px;border-radius:8px;box-shadow:inset 0 2px 8px #000}
+.odo span{display:inline-block;width:26px;height:38px;line-height:38px;text-align:center;background:linear-gradient(#d9dde2,#fff 28%,#fff 72%,#c9cfd6);color:#111;font:600 23px var(--mono);border-radius:3px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:12px;margin:16px 0}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card .k{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:600}
+.card .v{font:600 20px/1.3 var(--sans);margin:4px 0 2px}.card .v .num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}.card .v .u{font-size:14px;font-weight:500;color:var(--muted)}.card .v .txt{font-size:18px}.card .s{color:var(--muted);font-size:12px}
+.card.bad{border-color:#f0b4ad;background:#fff6f5}.card.good{border-color:#b5dfc8}
+h3{margin:20px 0 8px;font-size:15px}
+table{border-collapse:collapse}
+.cmp,.bom{position:relative;width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cmp th,.cmp td,.bom th,.bom td{padding:7px 9px;border-bottom:1px solid #edf0f3;text-align:left;vertical-align:top}
+.cmp th,.bom th{background:#f0f3f7;font-size:12px;color:#3c4a57}
+.cmp tr.sel td{background:var(--acc2)}
+.rec{background:#1f7a4d;color:#fff;border-radius:10px;padding:1px 7px;font-size:12px;margin-left:4px}
+.b{display:inline-block;border-radius:10px;padding:0 8px;font-size:12px;font-weight:600}
+.b-ok{background:#e2f3ea;color:var(--ok)}.b-warn{background:#fdf1dc;color:#7a4f0e}.b-fail{background:#fbe3e0;color:var(--fail)}
+header .b-ok{background:#1d4a35;color:#b8ecd0}header .b-warn{background:#4d3a14;color:#f5d58f}header .b-fail{background:#5a1f19;color:#f6b7ae}
+.mini{border:1px solid #b9cde6;background:#fff;color:var(--acc);border-radius:6px;padding:3px 10px;cursor:pointer;font:inherit;font-size:12px}
+.checks{list-style:none;padding:0}.checks li{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:6px 0;display:flex;gap:10px;align-items:flex-start}
+.checks li .ico{flex:none;margin-top:3px}
+.checks li.fail{background:#fff8f7;border-color:#f3cfca}
+.hint{color:var(--muted);font-size:12px}.okmsg{color:var(--ok);font-weight:600}.err{color:var(--fail);font-weight:700}
+/* report */
+#pReport.on{display:grid;grid-template-columns:230px 1fr;gap:20px;padding:0}
+#reportToc{position:sticky;top:0;align-self:start;padding:16px 0 16px 18px;max-height:100%;overflow:auto}
+#reportToc a{display:block;color:#33424f;text-decoration:none;padding:4px 8px;border-radius:6px;font-size:12.5px}
+#reportToc a:hover{background:#e7edf4}
+.report,#report{max-width:1020px;padding:16px 20px 60px 0}
+.rhead h2{margin:0}.rhead p{color:var(--muted);margin:2px 0 10px}
+.rsec{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:0 0 14px}
+.rsec h3{margin:0 0 8px;display:flex;align-items:center;gap:10px}
+.rsec .num{background:var(--acc);color:#fff;border-radius:50%;width:24px;height:24px;display:inline-grid;place-items:center;font-size:12px}
+.rsec p{margin:6px 0 8px;max-width:61ch}
+.rsec .ref,.rsec .note,.rsec .chk{max-width:66ch}
+.eq{background:#f6f8fb;border:1px solid #e3e9f0;border-radius:8px;padding:9px 14px;margin:8px 0;font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-size:15.5px;display:flex;justify-content:space-between;gap:20px;align-items:center;flex-wrap:wrap}
+.eq span{font:12px Inter,Arial,sans-serif;color:var(--muted)}
+var{font-style:italic}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 3px;font-size:.92em}
+.frac>span:first-child{border-bottom:1px solid currentColor;padding:0 3px}.frac>span:last-child{padding:0 3px}
+.ovl{border-top:1px solid currentColor}
+.fig{margin:10px 0 12px}.fig figcaption{max-width:60ch;font-size:12.5px;color:var(--muted);margin-top:4px;font-style:italic}
+.note{background:#fff8e6;border:1px solid #f1dfae;border-radius:8px;padding:8px 12px;margin:8px 0;font-size:12.8px}
+.ref{color:var(--muted);font-size:12px;font-style:italic;margin:6px 0}
+.chk{margin:5px 0;padding:6px 10px;border-radius:7px;font-size:12.8px;display:flex;gap:8px;align-items:flex-start}.chk .ico{flex:none;margin-top:2px}
+.chk.ok{background:#eef8f2;color:#185f3c}.chk.warn{background:#fdf5e4;color:#6b4710}.chk.fail{background:#fdebe8;color:#8c2a1f}
+.rt{width:100%;margin:8px 0;font-size:12.8px}
+.rt th{background:#f0f3f7;text-align:left;padding:5px 8px;font-size:12px;color:#46535f}
+.rt td{border-bottom:1px solid #eef1f4;padding:4px 8px}
+.rt .sym{font-family:"Cambria Math","Times New Roman",serif;font-size:14px}.rt .val{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:500;text-align:right;white-space:nowrap}.rt .nt{color:var(--muted);font-size:12px}
+/* parts */
+#pParts.on{display:grid;grid-template-columns:260px 1fr;gap:0;padding:0}
+#partList{border-right:1px solid var(--line);overflow:auto;background:#fff;padding:8px}
+.pg{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--acc);font-weight:700;margin:10px 6px 4px}
+.pi{display:flex;justify-content:space-between;gap:6px;padding:6px 9px;border-radius:7px;cursor:pointer}
+.pi:hover{background:#eef3f9}.pi.on{background:var(--acc);color:#fff}.pi em{font-style:normal;color:var(--muted);font-family:var(--mono);font-size:12.5px}.pi.on em{color:#e8f0fa}
+.sheetwrap{display:flex;flex-direction:column;min-height:0}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line);background:#fff}
+.bar .sp{flex:1}
+#sheet{flex:1;min-height:0;background:#fff;margin:10px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#sheet svg{width:100%;height:100%;cursor:grab;display:block}
+/* 3d */
+#p3d.on{display:flex;flex-direction:column;padding:0}
+#v3d{flex:1;min-height:300px;position:relative}
+#v3d canvas{display:block}
+#readout{position:absolute;right:16px;top:14px;display:flex;gap:2px;background:#0b1118;padding:5px;border-radius:7px;z-index:2;pointer-events:none}
+#readout span{position:relative;width:22px;height:32px;line-height:32px;text-align:center;background:#f2f2f2;font:600 19px var(--mono);border-radius:2px;overflow:hidden}
+#readout i{position:absolute;left:0;bottom:0;width:3px;background:#1f5fa8}
+.bar label{display:flex;align-items:center;gap:5px;font-size:12.5px}
+.bar input[type=number]{width:96px;padding:4px 6px;border:1px solid #c9d1db;border-radius:6px}
+.legend3d{position:absolute;left:14px;bottom:12px;background:#fffffff2;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:#3c4a57;z-index:2;max-width:420px}
+
+/* ---- accessibility & responsive layer ---- */
+.skip{position:absolute;left:8px;top:-60px;z-index:100;background:#fff;color:var(--acc);padding:8px 14px;border-radius:6px;font-weight:700}
+.skip:focus{top:8px}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+:focus-visible{outline:2.5px solid #2f7fd6;outline-offset:2px;border-radius:4px}
+header :focus-visible{outline-color:#9cc8ff}
+header h1{font-size:15px;margin:0;font-weight:700;display:flex;align-items:center;gap:10px}
+.tabs button.tab{background:none;font:inherit;font-weight:600;font-size:13.5px}
+.pi{width:100%;background:none;border:0;font:inherit;text-align:left;color:inherit;min-height:32px}
+.ico{width:15px;height:15px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fld input[aria-invalid=true]{border-color:var(--fail);background:#fff6f5}
+.fld .ferr{grid-column:1/-1;color:#a3271b;font-size:12px;font-weight:600}
+.mini{min-height:28px}
+details.data{margin-top:4px;font-size:12.5px}details.data summary{cursor:pointer;color:var(--acc)}
+details.data table{font-size:12px;margin-top:6px}details.data td,details.data th{padding:2px 8px;border-bottom:1px solid #eef1f4;text-align:right}
+#pAbout{max-width:980px}#pAbout p,#pAbout li{max-width:66ch}#pAbout h2{font-size:20px;margin:4px 0 8px}#pAbout h3{margin-top:18px}
+#pAbout details{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:6px 0}
+#pAbout summary{cursor:pointer;font-weight:600}
+kbd{font:500 12px var(--mono);background:#f1f4f8;border:1px solid #cdd6e0;border-bottom-width:2px;border-radius:4px;padding:0 5px}
+@media (max-width:900px){
+  header{height:auto;flex-wrap:wrap;padding:8px 12px;gap:8px}
+  header #projTitle{display:none}header #status{order:3;width:100%;margin:0}
+  .app{display:block;height:auto}
+  aside{border-right:0;border-bottom:1px solid var(--line);max-height:none;padding-bottom:12px}
+  main{min-height:80vh;min-width:0;max-width:100vw}
+  .tabs,.pane{min-width:0;max-width:100vw}
+  .tabs{overflow-x:auto;white-space:nowrap;padding:6px 8px 0}
+  .tab{padding:9px 12px}
+  .pane{padding:12px}
+  #pReport.on{display:block}#reportToc{display:none}#report{padding:0}
+  #pParts.on{display:block}#partList{max-height:240px;border-right:0;border-bottom:1px solid var(--line)}
+  #sheet{min-height:60vh}
+  #p3d.on{min-height:85vh}#v3d{min-height:60vh}
+  .hero{flex-direction:column;align-items:flex-start}
+  .cmp,.bom{display:block;overflow-x:auto}
+  .legend3d{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media print{header,aside,.tabs,#reportToc,.bar{display:none!important}.app{display:block}.pane{display:none!important}#pReport{display:block!important}.rsec{break-inside:avoid}}
+body.standalone{background:#fff}body.standalone .report{margin:auto;padding:20px}
+</style>
+</head>
+<body>
+<a class="skip" href="#mainContent">Skip to results</a>
+<header>
+  <h1 class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="7" width="28" height="18" rx="3" fill="#2a5d93"/><rect x="5" y="10" width="6" height="12" rx="1" fill="#fff"/><rect x="13" y="10" width="6" height="12" rx="1" fill="#fff"/><rect x="21" y="10" width="6" height="12" rx="1" fill="#fff"/><text x="8" y="19.5" font-size="9" text-anchor="middle" font-family="monospace" font-weight="700">0</text><text x="16" y="19.5" font-size="9" text-anchor="middle" font-family="monospace" font-weight="700">4</text><text x="24" y="19.5" font-size="9" text-anchor="middle" font-family="monospace" font-weight="700">7</text></svg>Mechanical Counter Designer</h1>
+  <div id="projTitle"></div>
+  <div id="status" aria-live="polite"></div>
+  <button id="saveBtn" title="Save requirements as JSON">Save</button>
+  <button id="loadBtn" title="Load a saved project">Open</button><input type="file" id="loadFile" accept=".json" hidden aria-label="Project file to open">
+  <button id="printBtn" title="Print the calculation report or save it as PDF">Report / PDF</button>
+  <button id="packBtn" title="ZIP with every DXF + SVG + BOM + report + STL"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg> Drawing pack</button>
+  <button id="mfgBtn" title="STL files for every ticked process, compensated for its tolerances"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4-8 4-8-4zm0 0v8l8 4 8-4V8M12 12v8"/></svg> 3D files</button>
+</header>
+<div class="app">
+  <aside aria-label="Counter requirements">
+    <div class="run"><button class="btn" id="runBtn" title="Design counter (Ctrl+Enter)"><span class="spin" aria-hidden="true"></span><span class="lbl">Design counter</span></button><button class="btn sec" id="resetBtn">Defaults</button></div>
+    <div class="undo" id="undoBar" role="status"><span>Inputs reset to defaults.</span><button class="mini" id="undoBtn">Undo</button></div>
+    <form id="form" novalidate onsubmit="return false"></form>
+  </aside>
+  <main id="mainContent" tabindex="-1">
+    <div class="tabs" role="tablist" aria-label="Results">
+      <button class="tab on" role="tab" id="t_pOverview" data-pane="pOverview" aria-controls="pOverview" aria-selected="true" tabindex="0">Overview</button>
+      <button class="tab" role="tab" id="t_pReport" data-pane="pReport" aria-controls="pReport" aria-selected="false" tabindex="-1">Calculations &amp; theory</button>
+      <button class="tab" role="tab" id="t_pParts" data-pane="pParts" aria-controls="pParts" aria-selected="false" tabindex="-1">Parts &amp; 2D drawings</button>
+      <button class="tab" role="tab" id="t_p3d" data-pane="p3d" aria-controls="p3d" aria-selected="false" tabindex="-1">3D assembly / exploded</button>
+      <button class="tab" role="tab" id="t_pBOM" data-pane="pBOM" aria-controls="pBOM" aria-selected="false" tabindex="-1">BOM &amp; export</button>
+      <button class="tab" role="tab" id="t_pAbout" data-pane="pAbout" aria-controls="pAbout" aria-selected="false" tabindex="-1">About &amp; help</button>
+    </div>
+    <div class="pane on" id="pOverview" role="tabpanel" aria-labelledby="t_pOverview" tabindex="0"><div id="overview"></div></div>
+    <div class="pane" id="pReport" role="tabpanel" aria-labelledby="t_pReport" tabindex="0" hidden><nav id="reportToc" aria-label="Report sections"></nav><div id="report"></div></div>
+    <div class="pane" id="pParts" role="tabpanel" aria-labelledby="t_pParts" tabindex="0" hidden><nav id="partList" aria-label="Parts"></nav>
+      <div class="sheetwrap"><div class="bar"><span id="partInfo"></span><span class="sp"></span>
+        <button class="mini" id="dxfPart">DXF (this part)</button><button class="mini" id="svgPart">SVG</button><button class="mini" id="dxfAll">DXF (all parts, one file)</button></div>
+        <div id="sheet" role="img" aria-label="Drawing sheet of the selected part"></div><div class="hint" style="padding:0 12px 8px">Scroll to zoom, drag to pan, double-click to reset. DXF R12 at 1:1 in mm. Layers: OUTLINE (cut/part edge), HIDDEN, CENTER, DIM, TEXT, ARTWORK (digits/dials), TITLE.</div></div>
+    </div>
+    <div class="pane" id="p3d" role="tabpanel" aria-labelledby="t_p3d" tabindex="0" hidden>
+      <div class="bar">
+        <label>Explode <input type="range" id="explode" aria-valuetext="assembled" min="0" max="1.6" step="0.01" value="0"></label>
+        <button class="mini" id="play" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg> <span>Count</span></button>
+        <label>Speed <select id="rate"><option value="0.6">0.6 /s</option><option value="2" selected>2 /s</option><option value="10">10 /s</option><option value="60">60 /s</option><option value="600">600 /s</option><option value="6000">6000 /s</option></select></label>
+        <label>Count <input type="number" id="cnt" min="0" value="0"></label>
+        <button class="mini" id="step">+1</button>
+        <button class="mini" id="rollover" title="Jump just before a full roll-over and play slowly">Watch roll-over</button>
+        <label><input type="checkbox" id="tFrame" checked> Frame</label>
+        <label><input type="checkbox" id="tGlass" checked> Glass cover</label>
+        <label>Cut <select id="tCut"><option value="none">none</option><option value="half">front half removed</option><option value="cross">cross-section</option></select></label><label id="cutPosL" style="display:none">at <input type="range" id="cutPos" min="0" max="1" step="0.002" value="0.5"></label>
+        <span class="sp"></span>
+        <button class="mini" data-view="iso">Iso</button><button class="mini" data-view="front">Front</button><button class="mini" data-view="top">Top</button><button class="mini" data-view="side">Side</button><button class="mini" data-view="back">Back</button>
+        <button class="mini" id="stlPart" title="STL of the part selected in the Parts tab">STL part</button><button class="mini" id="stlAll">STL assembly</button><button class="mini" id="png">PNG</button>
+      </div>
+      <div id="v3d" role="img" aria-label="Interactive 3D model of the counter assembly. Use the toolbar buttons for views, explode and animation."><div id="readout" aria-hidden="true"></div><div class="legend3d">Drag to orbit · right-drag to pan · scroll to zoom. The motion comes from the same kinematic model used in the calculations: transfer windows, Geneva law and gear ratios.</div></div>
+    </div>
+    <div class="pane" id="pBOM" role="tabpanel" aria-labelledby="t_pBOM" tabindex="0" hidden><div class="bar" style="border:1px solid var(--line);border-radius:8px;margin-bottom:12px"><b>Exports</b><span class="sp"></span><button class="mini" id="csvBtn">BOM (CSV)</button><button class="mini" id="repBtn">Calculation report (HTML)</button><button class="mini" id="mfgBtn2">3D print / mould files (ZIP)</button><button class="mini" id="packBtn2"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg> Complete drawing pack (ZIP)</button></div><div id="bom"></div></div>
+    <div class="pane" id="pAbout" role="tabpanel" aria-labelledby="t_pAbout" tabindex="0" hidden>
+      <article>
+        <h2>Mechanical Counter Designer: a free mechanical counter design calculator</h2>
+        <p><b>Mechanical Counter Designer</b> is a free, open-source engineering tool that runs in your web browser. It designs complete <b>mechanical counters</b>: odometer-style drum counters with transfer pinions, Geneva-drive drum counters, and utility-meter-style dial registers. You give it the space available, the number of digits, how the counter is driven and the materials. It sizes every gear and part, explains the theory behind each calculation, draws every component as a 2D <b>DXF</b> file, and shows the assembly in an animated, explodable <b>3D view</b> with <b>STL</b> export. Everything runs locally; no data leaves your computer.</p>
+        <h3>Who it is for</h3>
+        <p>Mechanical and instrumentation engineers, product designers, students of machine design and theory of mechanisms, makers building 3D-printed or laser-cut counters, and anyone who needs a revolution counter, stroke (tally) counter, odometer, flow-meter register or totaliser.</p>
+        <h3>How to use it</h3>
+        <ol>
+          <li>Enter the number of digits and the available length, height and depth in millimetres.</li>
+          <li>Choose the drive: direct shaft, spur gears, worm, or a push-button ratchet with its return spring, and the counts per input revolution or per press.</li>
+          <li>Pick materials and the manufacturing process (injection moulding, CNC, FDM or SLA printing, laser cutting).</li>
+          <li>Read the <i>Overview</i>: all three topologies are designed and compared, and the best fit is recommended.</li>
+          <li>Study <i>Calculations &amp; theory</i>, download DXF drawings from <i>Parts &amp; 2D drawings</i>, and explore the <i>3D assembly</i>.</li>
+          <li>Export the complete drawing pack (DXF, SVG, BOM, report, STL) as one ZIP file.</li>
+        </ol>
+        <h3>Counter topologies</h3>
+        <ul>
+          <li><b>Transfer-pinion drum counter (odometer):</b> each number wheel carries a 20-tooth gear, a 2-tooth transfer segment and a slotted locking ring; mutilated 8-tooth (or 6-tooth) pinions carry one digit per revolution of the lower wheel and lock the higher wheels between transfers.</li>
+          <li><b>Geneva-drive drum counter:</b> a single-pin Geneva crank on each wheel indexes a 3–8 slot Geneva wheel on a countershaft; the transfer starts without impact, and the carry spread over several digits is calculated and shown.</li>
+          <li><b>Dial register:</b> a continuous 1:10 involute gear train with pointer dials in alternating clockwise/counter-clockwise numbering, as used in electricity, gas and water meters.</li>
+        </ul>
+        <h3>Engineering theory included</h3>
+        <ul>
+          <li>Involute spur gears: undercut limit, profile shift, working pressure angle, centre distance, tip topping and contact ratio (ISO 21771 / DIN 3960).</li>
+          <li>Locking-ring and slot synthesis from the swept envelope of the mutilated pinion, with a full-revolution interference scan.</li>
+          <li>Geneva mechanism position, velocity and acceleration laws (Uicker, Pennock &amp; Shigley, <i>Theory of Machines and Mechanisms</i>, §9.14).</li>
+          <li>Lewis tooth bending stress with the Barth velocity factor, a carry-impact model and the resulting speed limit.</li>
+          <li>Worm drive lead angle, efficiency and self-locking; ratchet undercut condition; return-spring rate, stress, fatigue, buckling and surge; pawl torsion springs; button force; heart-cam reset force.</li>
+          <li>Digit legibility (visual angle), plain-bearing PV check, recommended fits and component life.</li>
+        </ul>
+        <h3>Frequently asked questions</h3>
+        <details><summary>Is it free, and does it need an internet connection?</summary><p>Yes, it is free and open source under the MIT licence. It is a single HTML file that works offline once loaded.</p></details>
+        <details><summary>Which CAD programs can open the DXF drawings?</summary><p>The drawings are DXF R12 at 1:1 scale in millimetres, which opens in AutoCAD, DraftSight, LibreCAD, FreeCAD, SolidWorks, Fusion 360, Inkscape and laser-cutter software. Layers separate outlines, centre lines, dimensions, text and digit artwork.</p></details>
+        <details><summary>Can I 3D-print or laser-cut the counter?</summary><p>Yes. Choose FDM or SLA printing or laser cutting as the process; clearances and plate thickness adapt. Each part exports as STL and DXF.</p></details>
+        <details><summary>Why do the dial-register pointers turn in alternate directions?</summary><p>Each pair of meshing gears reverses the direction of rotation, so adjacent dials turn opposite ways. That is why meter dials are numbered alternately clockwise and counter-clockwise.</p></details>
+        <details><summary>Why does the Geneva counter warn about carry spread?</summary><p>A Geneva pin stays in its slot for 180° − 360°/n of crank rotation, so the higher digit moves while the lower wheel turns through 1.7–3.8 digits. A transfer-pinion counter snaps over exactly one digit.</p></details>
+        <details><summary>Are there keyboard shortcuts?</summary><p><kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on Mac) re-runs the design, <kbd>Ctrl</kbd>+<kbd>S</kbd> saves the project file, and the result tabs move with the arrow keys. <b>Defaults</b> can be undone for 10 seconds.</p></details>
+        <details><summary>How accurate are the material values?</summary><p>They are typical design-screening values. Confirm them with your supplier's datasheet before final design.</p></details>
+        <h3>Author and source code</h3>
+        <p>Created by Dr Emad Roshandel. Source code, issues and releases: <a href="https://github.com/emadroshandel/mechanical-counter-designer">github.com/emadroshandel/mechanical-counter-designer</a>.</p>
+      </article>
+    </div>
+  </main>
+</div>
+<div id="busy" role="status" aria-live="polite">Designing…</div>
+<div id="announce" class="sr-only" role="status" aria-live="polite"></div>
+<noscript><p style="padding:20px">Mechanical Counter Designer needs JavaScript to run its calculations and drawings. The About &amp; help section below still describes everything it does.</p></noscript>
+<!--APP-->
+</body>
+</html>

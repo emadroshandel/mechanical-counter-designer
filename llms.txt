@@ -1,0 +1,23 @@
+# Mechanical Counter Designer
+
+> Free, open-source, browser-based engineering tool that designs complete mechanical counters from the space available and the user's requirements. It explains the theory behind every calculation, draws every part as a 2D DXF file and shows the assembly in an animated, explodable 3D view with STL export. Author: Dr Emad Roshandel. Licence: MIT.
+
+## What it designs
+- Transfer-pinion drum counters (odometer / Veeder-Root type): 20-tooth gear, 2-tooth transfer segment and slotted locking ring on each wheel; mutilated 8- or 6-tooth transfer pinions.
+- Geneva-drive drum counters: single-pin Geneva crank on each wheel, 3–8 slot Geneva wheel and pinion on a countershaft.
+- Dial registers (utility-meter style): continuous 1:10 involute gear train with alternating clockwise / counter-clockwise dials.
+- Input stages: direct shaft, spur reduction, worm drive, spring-return push-button ratchet (stroke / tally counter, with return spring and pawl springs designed); optional heart-cam zero reset.
+- Manufacturing plan: injection moulding, FDM, SLA/MSLA, SLS/MJF with process-specific materials; tolerance-compensated, watertight STL files per process.
+
+## Inputs
+Number of digits; available length, height and depth (mm); drive type; counts per input revolution or stroke; maximum input speed; materials (POM, PA66, brass, aluminium, steel, PLA, PETG, resin, acrylic); manufacturing process; design life.
+
+## Outputs
+- Calculation report: gear module and drum/dial sizing, involute geometry with profile shift and contact ratio, locking-ring and slot synthesis with interference scan, Geneva motion law, Lewis tooth stress, carry-impact speed limit, torque cascade, worm efficiency and self-locking, ratchet undercut, heart-cam reset force, compression and torsion spring design (Shigley), button force, shaft deflection during a carry, pin bending, wall-thickness audit of every part, legibility, bearing PV and life.
+- DXF R12 drawings at 1:1 in millimetres for every part, plus SVG, bill of materials (CSV) and a ZIP drawing pack.
+- 3D assembly with explode slider, counting animation, cross-sections and STL export.
+
+## Links
+- Live app: https://emadroshandel.github.io/mechanical-counter-designer/
+- Source code: https://github.com/emadroshandel/mechanical-counter-designer
+- Theory references: Uicker, Pennock & Shigley, Theory of Machines and Mechanisms (§9.14); Norton, Design of Machinery (§2.18); Shigley's Mechanical Engineering Design (Lewis equation); ISO 21771; US patents 4,185,188 and 4,281,240.
