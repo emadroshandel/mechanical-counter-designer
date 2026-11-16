@@ -58,10 +58,12 @@ export function genevaPeaks(g) {
 
 // ----------------------------------------------------------------- RATCHET
 /**
- * Ratchet wheel with N teeth. Faces are inclined by the undercut angle γ so the
- * pawl is drawn into the root under load (requires tan γ > μ).
- * Drive direction is −θ (CW): each radial face lies on the CCW side of its tip and is
- * undercut so it overhangs the gap; a pawl sitting in the gap pushes the wheel CW.
+ * Ratchet wheel with N teeth. Drive direction is −θ (CW): the steep face of each tooth
+ * looks toward +θ, and the tooth space (root, then the long sloping back up to the next
+ * tip) lies on its +θ side. A pawl seated in that space pushes the wheel CW.
+ * γ is the undercut (hook) of the face: for γ > 0 the root lies behind the tip, so the
+ * tip overhangs the space. γ = 0 gives radial faces (the default used by the stroke drive,
+ * where the pawl pivot position provides the self-engaging angle).
  */
 export function ratchetGeometry(N, Ro, opts = {}) {
   const h = opts.h ?? Math.min(0.32 * TAU * Ro / N, 0.25 * Ro);  // tooth depth
@@ -73,10 +75,10 @@ export function ratchetOutline(r, phase = 0) {
   const pts = [];
   for (let i = 0; i < r.N; i++) {
     const a = phase + i * r.pitchAng;
-    // tip at angle a, face drops to the root, undercut by γ (root lies slightly ahead)
+    // tip at angle a, face drops to the root; with an undercut γ the root lies behind the tip (tip overhangs)
     const tip = [r.Ro * Math.cos(a), r.Ro * Math.sin(a)];
     const off = Math.atan2(r.h * Math.tan(r.gamma), r.Rr);
-    const ar = a + off;
+    const ar = a - off;
     const root = [r.Rr * Math.cos(ar), r.Rr * Math.sin(ar)];
     // back of tooth: straight line from root to the next tip (sampled for smoothness)
     pts.push(tip, root);
@@ -84,6 +86,57 @@ export function ratchetOutline(r, phase = 0) {
     for (let k = 1; k < 6; k++) { const t = k / 6; pts.push([root[0] + (nt[0] - root[0]) * t, root[1] + (nt[1] - root[1]) * t]); }
   }
   return pts.reverse(); // CCW orientation
+}
+/**
+ * Wedge-nosed pawl for a ratchet with radial faces, built for a tooth face at angle 0 (root at (Rr, 0)).
+ * The nose is a corner seated in the root: its end face lies flat on the tooth face, its lower edge rises
+ * away from the tooth back so the body never touches the back or the next tip.
+ * The pivot P sits on the circle pivR at the angle δ for which the line contact → pivot makes the angle
+ * gTarget with the face normal: the tooth force then has a moment about P that pulls the nose into the
+ * root, and the pawl stays engaged while tan γe > μ.
+ * Returns { piv, nose, outline (relative to the pivot), delta, lp, kr, gEff, psi, ride(φ) }.
+ */
+export function wedgePawl(r, pivR, W, bossR, gTarget) {
+  const nose = [r.Rr + 0.05, 0.03], Lf0 = 0.8 * r.h, C = [nose[0] + Lf0 / 2, nose[1]];
+  const gOf = d => Math.atan2(pivR * Math.cos(d) - C[0], pivR * Math.sin(d) - C[1]);
+  const dMin = Math.asin(Math.min(0.95, (bossR + 0.8 * W) / pivR));
+  let lo = dMin, hi = rad(80);
+  if (gOf(lo) <= gTarget) hi = lo; else for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; gOf(mid) > gTarget ? lo = mid : hi = mid; }
+  const delta = hi, P = [pivR * Math.cos(delta), pivR * Math.sin(delta)];
+  const dx = P[0] - nose[0], dy = P[1] - nose[1], Lp = Math.hypot(dx, dy);
+  const e = rot([dx / Lp, dy / Lp], Math.asin(Math.min(0.9, W / 2 / Lp)));   // lower edge: through the nose, W/2 from the pivot
+  const nUp = [e[1], -e[0]];                                                  // outward normal of the lower edge
+  const Lf = Math.min(Lf0, W / Math.max(0.2, nUp[0]));
+  const F1 = [nose[0] + Lf, nose[1]];
+  const pts = [], phi = Math.acos(Math.min(1, W / 2 / bossR)), a0 = Math.atan2(nUp[1], nUp[0]);
+  for (let i = 0; i <= 28; i++) { const t = a0 - phi + (PI + 2 * phi) * i / 28; pts.push([P[0] + bossR * Math.cos(t), P[1] + bossR * Math.sin(t)]); }
+  pts.push(nose, F1);
+  const rest = W - Lf * nUp[0];                                               // chamfer from the end face up to the top edge
+  if (rest > 1e-6) { const s = Lf * e[0] + rest; pts.push([nose[0] + nUp[0] * W + e[0] * s, nose[1] + nUp[1] * W + e[1] * s]); }
+  // engagement: force on the pawl = N·(n + μ·f), n = face normal (+θ), f = along the face (outwards, friction opposing seating)
+  // about P the normal force has the pull-in arm (Px − Cx) and friction the opposing arm (Py − Cy): tan γe = their ratio
+  const gEff = gOf(delta);
+  const dn = [nose[0] - P[0], nose[1] - P[1]], kr = Math.abs(-dn[1] * nose[0] + dn[0] * nose[1]) / Math.hypot(nose[0], nose[1]);
+  // Ride height: the smallest outward rotation about the pivot at which the pawl clears the ratchet when its nose
+  // is φ past a root (first the nose corner, then the underside, slides on the tooth back and tip). Found by
+  // testing the real outlines against each other, tabulated over one pitch.
+  const local = pts.map(p => [p[0] - P[0], p[1] - P[1]]), dense = [];
+  for (let i = 0; i < local.length; i++) { const p = local[i], q = local[(i + 1) % local.length], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.2)); for (let k = 0; k < n; k++) dense.push([p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); }
+  const rat0 = ratchetOutline(r, 0), tol = 0.004;
+  const hits = (al, ph) => {
+    const rat = xform(rat0, -ph), pw = xform(dense, al, P[0], P[1]);
+    for (const p of pw) if (Math.hypot(p[0], p[1]) < r.Ro && polyDist(p, rat) < -tol) return true;
+    for (const p of rat) if (Math.hypot(p[0] - P[0], p[1] - P[1]) < Lp + W && polyDist(p, pw) < -tol) return true;
+    return false;
+  };
+  const NT = 96, tab = new Float64Array(NT + 1);
+  for (let i = 1; i < NT; i++) {
+    const ph = r.pitchAng * i / NT; if (!hits(0, ph)) continue;
+    let lo = 0, hi = rad(70); for (let k = 0; k < 16; k++) { const mid = (lo + hi) / 2; hits(mid, ph) ? lo = mid : hi = mid; }
+    tab[i] = hi;
+  }
+  const ride = ph => { const u = (((ph % r.pitchAng) + r.pitchAng) % r.pitchAng) / r.pitchAng * NT, i = Math.min(NT - 1, Math.floor(u)); return tab[i] + (tab[i + 1] - tab[i]) * (u - i); };
+  return { piv: P, nose, outline: local, delta, lp: Math.hypot(dn[0], dn[1]), kr, gEff, psi: Math.atan2(e[0], e[1]), ride, lift: Math.max(...tab), seated: !hits(0, 0), Lf };
 }
 /** Pawl: a straight lever from pivot P to nose N with a rounded boss at P. */
 export function pawlOutline(P, N, width, bossR) {
@@ -167,6 +220,31 @@ export function thickPath(P, w) {
   const as = Math.atan2(dirs[0][1], dirs[0][0]);
   for (let k = 1; k < 16; k++) { const t = as - PI / 2 - PI * k / 16; out.push([P[0][0] + h * Math.cos(t), P[0][1] + h * Math.sin(t)]); }
   return out;
+}
+/**
+ * Remove self-crossing loops from a closed outline: wherever two edges cross, the outline is cut at the crossing
+ * point and the smaller of the two loops is dropped.  Returns a simple (non-self-intersecting) polygon.
+ */
+export function removeLoops(pts) {
+  const A = p => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(a / 2); };
+  let P = pts.slice();
+  for (let pass = 0; pass < 40; pass++) {
+    const n = P.length; let hit = null;
+    for (let i = 0; i < n && !hit; i++) {
+      const p = P[i], q = P[(i + 1) % n];
+      for (let j = i + 2; j < n; j++) {
+        if (i === 0 && j === n - 1) continue;
+        const r = P[j], s = P[(j + 1) % n], d = (q[0] - p[0]) * (s[1] - r[1]) - (q[1] - p[1]) * (s[0] - r[0]);
+        if (Math.abs(d) < 1e-12) continue;
+        const t = ((r[0] - p[0]) * (s[1] - r[1]) - (r[1] - p[1]) * (s[0] - r[0])) / d, u = ((r[0] - p[0]) * (q[1] - p[1]) - (r[1] - p[1]) * (q[0] - p[0])) / d;
+        if (t > 1e-9 && t < 1 - 1e-9 && u > 1e-9 && u < 1 - 1e-9) { hit = { i, j, x: [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])] }; break; }
+      }
+    }
+    if (!hit) break;
+    const outer = [...P.slice(0, hit.i + 1), hit.x, ...P.slice(hit.j + 1)], inner = [hit.x, ...P.slice(hit.i + 1, hit.j + 1)];
+    P = A(outer) >= A(inner) ? outer : inner;
+  }
+  return P;
 }
 /** Straight slot (stadium) centred at c, axis angle a, centre-to-centre length l, width w. */
 export function slotOutline(c, l, w, a = 0, n = 16) {

@@ -82,7 +82,7 @@ export function designDial(req) {
   rep.ok(st.sf >= 1.5, `Register gearing is lightly loaded (S = ${fmt(st.sf, 1)}).`, `Pinion over-stressed.`);
 
   const Rspace = Math.min(req.H / 2 - 1.5, P.g2.ra + 4);
-  const drive = designInput({ type: req.inputType, countsPerRev: req.countsPerRev, rpmIn: req.rpm, mat: mW, Tout: T[0], Rspace, Rdriven: Math.min(a - da / 2 - cl, P.g2.ra), tZone: 3, dShaft: da, dShaftIn: pickPin(clamp(da, 1, 3)), rep, lever: req.leverL > 0 ? req.leverL : undefined, inShaftLen: 14, top: P.g2.ra + cl + 1.2, obstacles: n > 1 ? [{ c: [0, a], r: da / 2 + 0.2 }] : [], mountNote: 'Screwed to the back plate through a 0.4 mm spacer boss (2 × M1.2).' });
+  const drive = designInput({ type: req.inputType, countsPerRev: req.countsPerRev, rpmIn: req.rpm, mat: mW, Tout: T[0], Rspace, Rdriven: Math.min(a - da / 2 - cl, P.g2.ra), tZone: 3, dShaft: da, dShaftIn: pickPin(clamp(da, 1, 3)), rep, lever: req.leverL > 0 ? req.leverL : undefined, inShaftLen: 14, top: P.g2.ra + cl + 1.2, obstacles: n > 1 ? [{ c: [0, a], r: da / 2 + 0.2 }] : [], mountNote: 'Screwed to the back plate through a 0.4 mm spacer boss (2 × M1.2).', shaftOut: { dir: -1, wall: tpl, ext: 6 } });
 
   rep.sec('life', 'Bearings and life', '⏱');
   reportBearing(rep, { d: da, L: tpl, F: (massW + massP) / 1000 * G + st.sigma * 0 + T[0] / P.g1.rp, n: rpmU, mat: req.frameMat, label: 'Units arbor pivot in plate' });
@@ -107,7 +107,7 @@ export function designDial(req) {
       // phases: wheel of arbor k has a space toward arbor k−1 (to its +x side, angle 0 in global frame)
       if (hasW) F.push(feat(`Wheel ${zw} T`, makeGear({ m, z: zw, x: 0, phase: PI / zw }).outline(), zPlane((k - 1) % 3), zPlane((k - 1) % 3) + tg, [circ(da / 2)]));
       if (hasP) F.push(feat(`Pinion ${zp} T`, makeGear({ m, z: zp, x: xp, tipOverride: P.g1.ra, phase: 0 }).outline(), zPlane(k % 3), zPlane(k % 3) + tg, [circ(da / 2)]));
-      if (k === 0) F.push(...driveFeatures(drive, 0, da));
+      if (k === 0) F.push(...driveFeatures(drive, 0, da, PI / 2));   // drive frame x = global +Y = 90° in the arbor frame
       variants[key] = { qty: 0, feats: F, k };
     }
     variants[key].qty++;
@@ -131,12 +131,15 @@ export function designDial(req) {
   for (let k = 0; k < n; k++) insts.push(inst('pointer', `ptr${k}`, [xs[k], 0, zFrontPlate + tpl + 0.6], BASIS.I, { spin: `a${k}`, rot0: PI / 2 * 0, explode: [0, 0, 10], pointerFix: true }));
   // plates
   const R0p = P.g2.ra + cl + 1.2, xs0 = (n - 1) * a / 2;
-  const xRp = Math.max(xs0 + R0p, xs0 + (drive.back ?? 0) + 3.4), xLp = -xs0 - R0p;
-  const yTp = Math.max(R0p, (drive.topE ?? 0)), yBp = -Math.max(R0p, drive.below + cl + 1.2);
+  let xRp = Math.max(xs0 + R0p, xs0 + (drive.back ?? 0) + 3.4), xLp = -xs0 - R0p;
+  let yTp = Math.max(R0p, (drive.topE ?? 0)), yBp = -Math.max(R0p, drive.below + cl + 1.2);
+  // holes the drive needs in the back plate (drive frame (x, y) → plate (xs[0] − y, x)): holding-pawl pin, input shaft
+  const backHoles = [drive.holdPivot, drive.shaftHole].filter(Boolean).map(h => circ(h.r, [xs[0] - h.c[1], h.c[0]]));
+  for (const h of backHoles) { const e = h.r + 1.6; xRp = Math.max(xRp, h.c[0] + e); xLp = Math.min(xLp, h.c[0] - e); yTp = Math.max(yTp, h.c[1] + e); yBp = Math.min(yBp, h.c[1] - e); }
   const W = xRp - xLp, H = yTp - yBp, yc = (yTp + yBp) / 2, xc = (xRp + xLp) / 2;
   const plateHoles = xs.map(x => circ((da + 0.02) / 2, [x, 0]));
   const pill = [[xLp + 1.6, yBp + 1.6], [xRp - 1.6, yBp + 1.6], [xLp + 1.6, yTp - 1.6], [xRp - 1.6, yTp - 1.6]];
-  parts.push(part('back_plate', 'Back plate', 1, req.frameMat, [feat('Plate', roundedRect(xc, yc, W, H, 1.5), 0, tpl, [...plateHoles, ...pill.map(c => circ(0.6, c))])], { group: 'Frame' }));
+  parts.push(part('back_plate', 'Back plate', 1, req.frameMat, [feat('Plate', roundedRect(xc, yc, W, H, 1.5), 0, tpl, [...plateHoles, ...backHoles, ...pill.map(c => circ(0.6, c))])], { group: 'Frame', notes: [drive.holdPivot, drive.shaftHole].filter(Boolean).map(h => h.note) }));
   const dials = xs.map((x, k) => ({ c: [x, 0], R: Rdial, dir: dir(k), k }));
   parts.push(part('dial_plate', 'Dial plate (front plate)', 1, req.frameMat, [feat('Plate', roundedRect(xc, yc, W, H, 1.5), 0, tpl, [...plateHoles, ...pill.map(c => circ(0.6, c))])], { group: 'Frame', dials, table: [['Dials', n], ['Numbering', 'alternating CW / CCW']], notes: ['Dial artwork printed/engraved on the front face (see dial layer).'] }));
   insts.push(inst('back_plate', 'back_plate', [0, 0, -tpl], BASIS.I, { explode: [0, 0, -16] }));
@@ -153,13 +156,13 @@ export function designDial(req) {
   rep.ok(env.W <= req.W + 1e-6, `Depth fits.`, `Depth ${fmt(env.W, 1)} mm exceeds ${req.W} mm.`);
 
   const kin = (count) => {
-    const isR = drive.type === 'ratchet'; let u, sp = 0;
-    if (isR) { const f = count - Math.floor(count); u = Math.floor(count) + Math.min(1, f / 0.5); sp = f < 0.5 ? f / 0.5 : 1 - (f - 0.5) / 0.5; } else u = count;
+    const isR = drive.type === 'ratchet'; let u = count, sp = 0, fStroke = 0;
+    if (isR) ({ u, sp, f: fStroke } = drive.strokeKin(count));
     const A = {}, pos = [];
     for (let k = 0; k < n; k++) { pos.push(u / 10 ** k); A[`a${k}`] = dir(k) * TAU * pos[k] / 10; }
     // phase alignment for meshing (pinion tooth toward −X neighbour, wheel space toward +X)
     for (let k = 0; k < n; k++) A[`a${k}`] += 0;
-    Object.assign(A, drive.kin(A.a0, sp, count - Math.floor(count)));
+    Object.assign(A, drive.kin(A.a0, sp, fStroke));
     return { angles: A, pos };
   };
   const summary = { topology: 'Dial register (meter style)', toothSF: st.sf, toothMat: mP, digits: n, capacity: 10 ** n - 1, charHeight: hc, module: m, drumD: 2 * Rdial, readDist: leg.dMin / 1000, Tin: drive.Tin, rpmMax: Infinity, env, drive: drive.type, carrySpread: 10, partsCount: parts.reduce((s, p) => s + p.qty, 0) };

@@ -14,7 +14,7 @@ mkdir -p .github/workflows && mv workflow/*.yml .github/workflows/ && rmdir work
 npm install && npm test   # optional: run the regression test locally
 git init -b main
 git add .
-git commit -m "Mechanical Counter Designer v1.4.0"
+git commit -m "Mechanical Counter Designer v1.4.1"
 gh repo create emadroshandel/mechanical-counter-designer --public --source . --push \
   --description "Free browser app to design mechanical counters (odometer, Geneva drive, dial register): gear calculations with theory, DXF drawings, 3D exploded view, STL." \
   --homepage "https://emadroshandel.github.io/mechanical-counter-designer/"
@@ -30,7 +30,7 @@ The app then lives at https://emadroshandel.github.io/mechanical-counter-designe
   `mechanical-engineering`, `mechanism-design`, `machine-design`, `gear`, `gears`, `involute-gear`, `odometer`,
   `geneva-mechanism`, `counter`, `dxf`, `cad`, `threejs`, `engineering-calculator`, `3d-printing`, `stl`, `kinematics`, `education`
 - **Social preview**: Settings → General → Social preview → upload `og-image.png`.
-- **Release**: create release `v1.4.0` and attach `dist/MechanicalCounterDesigner.html` (run `node build.mjs` first) so people can download the offline app.
+- **Release**: create release `v1.4.1` and attach `dist/MechanicalCounterDesigner.html` (run `node build.mjs` first) so people can download the offline app.
 - Pin the repository on your GitHub profile.
 
 ## 4. Help search engines find it

@@ -43,7 +43,7 @@ function featureGeometry(f) {
   return geo;
 }
 /** ZA worm: trapezoidal (20°) thread swept along a right-hand helix; thread centred at mid-length, θ = 0. */
-function wormGeometry({ m, s, d1, L }) {
+export function wormGeometry({ m, s, d1, L }) {
   const px = PI * m, lead = s * px, r1 = d1 / 2, ra = r1 + m, rf = r1 - 1.25 * m, tA = Math.tan(20 * PI / 180);
   const R = (th, z) => { const u = z - L / 2 - lead * th / TAU, w = u - px * Math.round(u / px); return Math.min(ra, Math.max(rf, r1 + (px / 4 - Math.abs(w)) / tA)); };
   const NT = 120, NZ = Math.max(40, Math.ceil(L / (px / 28))), pos = [], idx = [];
@@ -365,19 +365,29 @@ export async function partSTL(part, scale = 1, name = part.id, comp = null) {
         if (res.length === 1) return res[0];
         const u = CrossSection.union(res); made.push(u); return u;
       };
-      const feats = part.features.filter(f => !f.pin);
-      if (feats.some(f => f.twist)) {
-        // helical features: compensate and extrude each feature on its own
-        parts = feats.map(f => {
-          let cs = compensate(region(f)).simplify(1e-4); made.push(cs);
-          const h = Math.max(0.01, f.z1 - f.z0), tw = f.twist ? f.twist * h * 180 / PI : 0;
-          if (tw) { cs = cs.rotate(-tw / 2); made.push(cs); }
-          const ex = cs.extrude(h, tw ? 12 : 0, tw), m = ex.translate([0, 0, f.z0]); ex.delete(); return m;
-        });
-      } else {
+      // Helical (twisted) features are split into a straight core, which joins the slab merge below with every other
+      // feature, and a twisted toothed ring that overlaps the core.  The part then stays one solid after compensation
+      // (a drum band can no longer come loose from its web) and no sliver cavities are left round the bore.
+      const feats = [], rings = [];
+      for (const f of part.features.filter(q => !q.pin)) {
+        if (!f.twist) { feats.push(f); continue; }
+        const hs = f.holes ?? [], h0 = hs.length === 1 && !hs[0].pts && Math.hypot(hs[0].c?.[0] ?? 0, hs[0].c?.[1] ?? 0) < 1e-9 ? hs[0] : null;
+        const rC = Math.min(...f.outer.map(p => Math.hypot(p[0], p[1]))) - 0.02, rH = (h0 ? h0.r : 0) + dHole;
+        if ((h0 || !hs.length) && rC + dOut - rH >= 0.1) { feats.push({ ...f, twist: 0, outer: circlePts(0, 0, rC, 96) }); rings.push({ f, rI: Math.max(rH + 0.02, (rH + rC + dOut) / 2) }); }
+        else rings.push({ f, rI: 0 });
+      }
+      parts = [];
+      for (const { f, rI } of rings) {
+        let cs = rI ? new CrossSection([cleanRing(f.outer, true)], 'Positive') : region(f); if (rI) made.push(cs);
+        cs = compensate(cs).simplify(1e-4); made.push(cs);
+        if (rI) { const core = new CrossSection([circlePts(0, 0, rI, 96)], 'Positive'); made.push(core); cs = cs.subtract(core); made.push(cs); }
+        const h = Math.max(0.01, f.z1 - f.z0), tw = f.twist * h * 180 / PI;
+        cs = cs.rotate(-tw / 2); made.push(cs);
+        const ex = cs.extrude(h, 12, tw); parts.push(ex.translate([0, 0, f.z0])); ex.delete();
+      }
+      {
         // straight features: merge them slab by slab, so compensation acts only on the real outside surface
         const zs = [...new Set(feats.flatMap(f => [f.z0, f.z1]).map(z => Math.round(z * 1e5) / 1e5))].sort((x, y) => x - y);
-        parts = [];
         for (let i = 0; i < zs.length - 1; i++) {
           const za = zs[i], zb = zs[i + 1], act = feats.filter(f => f.z0 <= za + 1e-5 && f.z1 >= zb - 1e-5);
           if (!act.length || zb - za < 1e-4) continue;
