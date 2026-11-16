@@ -60,7 +60,7 @@ Download `dist/MechanicalCounterDesigner.html` from a release, or `index.html` f
 
 ```bash
 npm install
-npm test         # 75 designs + 296 print solids: calculations, kinematics, DXF and manifold STL
+npm test         # 75 designs + 296 print solids (calculations, kinematics, DXF, manifold STL), then 27 assemblies checked for part-to-part interference
 node build.mjs   # writes index.html and dist/MechanicalCounterDesigner.html
 ```
 
@@ -74,7 +74,7 @@ Keyboard-operable throughout (arrow-key tabs, skip link, visible focus), labelle
 
 If this tool helps your research or teaching, please cite it (see `CITATION.cff`):
 
-> Roshandel, E. (2026). *Mechanical Counter Designer* (v1.4.0) [Computer software]. https://github.com/emadroshandel/mechanical-counter-designer
+> Roshandel, E. (2026). *Mechanical Counter Designer* (v1.4.1) [Computer software]. https://github.com/emadroshandel/mechanical-counter-designer
 
 ## Acknowledgements
 

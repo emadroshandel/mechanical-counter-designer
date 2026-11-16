@@ -15,6 +15,8 @@ export function drumFeatures(Rd, ts, w, z0, bore, webT) {
 }
 
 /** Hub tube through the whole wheel: ties gear, ring, cam and web together into one solid (mouldable from both ends). */
+/** Outer radius of the hub tube (the heart-cam notch must stay outside it). */
+export const hubRadius = (bore, ds) => bore / 2 + Math.max(0.8, 0.45 * ds);
 export function hubTube(F, bore, ds) {
   const z0 = Math.min(...F.map(f => f.z0)), z1 = Math.max(...F.map(f => f.z1));
   return feat('Hub tube', circlePts(0, 0, bore / 2 + Math.max(0.8, 0.45 * ds), 64), z0, z1, [circ(bore / 2)]);
@@ -41,6 +43,7 @@ export function carryChain(pos0, n, window, law, centre = 9.5) {
 /** Heart-cam reset: report + profile. */
 export function designReset(rep, { r0, r1, Tdrag, n, ts }) {
   rep.sec('reset', 'Zero-reset (heart cams)', '↺');
+  rep.ok(r1 - r0 >= 0.8, `Heart cam fits: it rises ${fmt(r1 - r0, 2)} mm from the notch (R ${fmt(r0, 2)}, just outside the hub) to the tip (R ${fmt(r1, 2)}).`, `There is no room for a working heart cam on this wheel: only R ${fmt(r1, 2)} mm is free beside the transfer parts, and the hub already needs R ${fmt(r0, 2)} mm, so the cam would rise ${fmt(r1 - r0, 2)} mm (at least 0.8 mm is needed). Zero-reset is not available with this geometry; switch it off, use a thinner main shaft, or choose a layout that leaves more room next to the wheel.`);
   const { arm, k, pressureAngleMax } = heartCamMinArm(r0, r1);
   const Freset = Tdrag / arm;
   rep.p(`Each wheel carries a <b>heart-shaped cam</b>: two Archimedean spirals ${v('r')}(θ) = ${sub('r', 0)} + (${sub('r', 1)} − ${sub('r', 0)})·|θ|/π meeting in a notch (θ = 0, digit "0") and a point (θ = π). When the reset comb is pushed onto the cams, the contact force on a spiral flank always has a moment arm about the axis, so every wheel turns until the comb finger rests across the two lobes beside the notch. That position is stable and is the zero position, whatever the wheel showed before. The only unstable point is the tip, so the tip is slightly rounded and any small disturbance tips the cam off.`);
@@ -68,7 +71,7 @@ export function drumFrame(o) {
   const sideHoles = o.holesLocal.map(h => circ(h.r, h.c));
   const mountHoles = [[o.yBot + 2.2, o.zBack + 2.2], [o.yBot + 2.2, o.zFront - 2.2]].map(c => circ(0.8, c));
   parts.push(part('side_plate_L', 'Side plate, left', 1, o.mat, [feat('Plate', sideOuter, 0, o.tpl, [...o.holesLocal.filter(h => !h.rightOnly).map(h => circ(h.r, h.c)), ...mountHoles])], { group: 'Frame', notes: ['Bearing holes reamed H8, shafts h8.'] }));
-  parts.push(part('side_plate_R', 'Side plate, right', 1, o.mat, [feat('Plate', sideOuter, 0, o.tpl, [...o.holesLocal.map(h => circ(h.r, h.c)), ...mountHoles])], { group: 'Frame', notes: ['Bearing holes reamed H8, shafts h8.'] }));
+  parts.push(part('side_plate_R', 'Side plate, right', 1, o.mat, [feat('Plate', sideOuter, 0, o.tpl, [...o.holesLocal.map(h => circ(h.r, h.c)), ...mountHoles])], { group: 'Frame', notes: ['Bearing holes reamed H8, shafts h8.', ...o.holesLocal.filter(h => h.note).map(h => h.note)] }));
   insts.push(inst('side_plate_L', 'side_plate_L', [o.xL - o.tpl, 0, 0], BASIS.X, { explode: [-14, 0, 0] }));
   insts.push(inst('side_plate_R', 'side_plate_R', [o.xR, 0, 0], BASIS.X, { explode: [14, 0, 0] }));
   // base plate (XZ plane): local x → global X, local y → global −Z ... use basis local z → +Y

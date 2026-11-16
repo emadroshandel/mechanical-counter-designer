@@ -5,7 +5,7 @@
 //   entity types: poly{pts,closed}, circle{c,r}, line{a,b}, text{p,h,s,align,rot}
 //   layers: OUTLINE, HIDDEN, CENTER, DIM, TEXT, ARTWORK, TITLE
 // ============================================================================
-import { bbox, fmt, TAU, PI, circlePts } from './geom.js';
+import { bbox, fmt, TAU, PI, circlePts, area } from './geom.js';
 import { MATERIALS } from './materials.js';
 import { compressionSpringView, torsionSpringView } from './springs.js';
 
@@ -64,6 +64,8 @@ export function entsBBox(ents) {
 }
 const rmaxOf = pts => pts.reduce((m, p) => Math.max(m, Math.hypot(p[0], p[1])), 0);
 const isRound = pts => { const rs = pts.map(p => Math.hypot(p[0], p[1])); const mx = Math.max(...rs), mn = Math.min(...rs); return (mx - mn) < 0.02 * mx; };
+/** Plate-like outline (fills its bounding box): dimensioned by width × height and a hole table, never by a diameter. */
+const isBoxy = pts => { const b = bbox(pts); return Math.abs(area(pts)) > 0.9 * b.w * b.h; };
 
 /** Profile view of one feature. */
 function profileView(f, h, dials) {
@@ -75,7 +77,7 @@ function profileView(f, h, dials) {
     else ents.push({ t: 'circle', c: ho.c, r: ho.r, layer: 'OUTLINE' });
   }
   const bb = bbox(f.outer), cx0 = (bb.x0 + bb.x1) / 2, cy0 = (bb.y0 + bb.y1) / 2;
-  const centred = Math.hypot(cx0, cy0) < 0.25 * Math.max(bb.w, bb.h) && bb.w / bb.h > 0.8 && bb.w / bb.h < 1.25;
+  const centred = Math.hypot(cx0, cy0) < 0.25 * Math.max(bb.w, bb.h) && bb.w / bb.h > 0.8 && bb.w / bb.h < 1.25 && !isBoxy(f.outer);
   const ext = Math.max(bb.w, bb.h) * 0.58 + h;
   if (centred) { ents.push(L([-ext, 0], [ext, 0], 'CENTER'), L([0, -ext], [0, ext], 'CENTER')); }
   const R = rmaxOf(f.outer);
@@ -95,8 +97,17 @@ function profileView(f, h, dials) {
       const key = fmt(2 * ho.r, 3); if (seen.has(key)) continue; seen.add(key);
       const n = holes.filter(x => fmt(2 * x.r, 3) === key).length;
       ents.push(...leader([ho.c[0] + ho.r * 0.7, ho.c[1] + ho.r * 0.7], [ho.c[0] + ho.r + h * 2, ho.c[1] + ho.r + h * 2], `${n > 1 ? n + '× ' : ''}Ø${key}`, h));
-      ents.push(L([ho.c[0] - ho.r * 1.4, ho.c[1]], [ho.c[0] + ho.r * 1.4, ho.c[1]], 'CENTER'), L([ho.c[0], ho.c[1] - ho.r * 1.4], [ho.c[0], ho.c[1] + ho.r * 1.4], 'CENTER'));
     }
+    // every hole gets centre lines, a tag and a row in the hole table (position from the lower-left corner of the outline)
+    const rows = [];
+    (f.holes ?? []).forEach((ho, i) => {
+      const tag = `H${i + 1}`;
+      if (ho.pts) { const hb = bbox(ho.pts); rows.push([`${tag}  opening ${fmt(hb.w, 2)} × ${fmt(hb.h, 2)}`, `X ${fmt((hb.x0 + hb.x1) / 2 - bb.x0, 2)}   Y ${fmt((hb.y0 + hb.y1) / 2 - bb.y0, 2)}  (centre)`]); ents.push(T([(hb.x0 + hb.x1) / 2, (hb.y0 + hb.y1) / 2], h * 0.6, tag, 'mc', 'DIM')); return; }
+      rows.push([`${tag}  Ø${fmt(2 * ho.r, 3)}`, `X ${fmt(ho.c[0] - bb.x0, 2)}   Y ${fmt(ho.c[1] - bb.y0, 2)}`]);
+      ents.push(L([ho.c[0] - ho.r * 1.4, ho.c[1]], [ho.c[0] + ho.r * 1.4, ho.c[1]], 'CENTER'), L([ho.c[0], ho.c[1] - ho.r * 1.4], [ho.c[0], ho.c[1] + ho.r * 1.4], 'CENTER'));
+      ents.push(T([ho.c[0] - ho.r - h * 0.25, ho.c[1] - ho.r - h * 0.25], h * 0.6, tag, 'tr', 'DIM'));
+    });
+    ents.holeRows = rows;
   }
   return ents;
 }
@@ -108,7 +119,8 @@ function elevationView(part, h) {
   let maxR = 0;
   for (const f of F) {
     const b = bbox(f.outer);
-    const top = centred ? rmaxOf(f.outer) : b.y1, bot = centred ? -rmaxOf(f.outer) : b.y0;
+    const rnd = centred && !isBoxy(f.outer);                 // plates are drawn at their true height, not at 2·R_max
+    const top = rnd ? rmaxOf(f.outer) : b.y1, bot = rnd ? -rmaxOf(f.outer) : b.y0;
     maxR = Math.max(maxR, top);
     ents.push({ t: 'poly', pts: [[f.z0, bot], [f.z1, bot], [f.z1, top], [f.z0, top]], closed: true, layer: 'OUTLINE' });
     for (const ho of f.holes ?? []) if (!ho.pts && Math.abs(ho.c[0]) < 1e-6 && Math.abs(ho.c[1]) < 1e-6) {
@@ -129,7 +141,7 @@ function elevationView(part, h) {
 }
 function tableBlock(rows, h, title) {
   const ents = [], rh = h * 1.8, w1 = Math.max(...rows.map(r => String(r[0]).length), 8) * h * 0.62 + h, w2 = Math.max(...rows.map(r => String(r[1]).length), 6) * h * 0.62 + h;
-  const W = w1 + w2, H = rh * (rows.length + 1);
+  const W = Math.max(w1 + w2, String(title).length * h * 0.62 + h), H = rh * (rows.length + 1);   // wide enough for the heading
   ents.push({ t: 'poly', pts: [[0, 0], [W, 0], [W, -H], [0, -H]], closed: true, layer: 'TITLE' });
   ents.push(T([h * 0.4, -rh * 0.5], h, title, 'ml', 'TITLE'), L([0, -rh], [W, -rh], 'TITLE'), L([w1, -rh], [w1, -H], 'TITLE'));
   rows.forEach((r, i) => { const y = -rh * (i + 1.5); ents.push(T([h * 0.4, y], h * 0.9, r[0], 'ml'), T([w1 + h * 0.4, y], h * 0.9, r[1], 'ml')); if (i) ents.push(L([0, -rh * (i + 1)], [W, -rh * (i + 1)], 'TITLE')); });
@@ -173,6 +185,7 @@ export function partSheet(part, meta) {
     const e = profileView(f, h, part.dials);
     e.push(T([entsBBox(e).x0, entsBBox(e).y1 + h * 1.2], h, `${f.name.toUpperCase()}  (t = ${fmt(f.z1 - f.z0, 2)})`, 'bl', 'TEXT'));
     views.push(e);
+    if (e.holeRows?.length) views.push(tableBlock(e.holeRows, h * 0.9, `HOLES - ${f.name.toUpperCase()} (X, Y from the lower-left corner of the bounding box)`));
   }
   if (part.kind === 'shaft') {
     const { d, L: len } = part.shaft;

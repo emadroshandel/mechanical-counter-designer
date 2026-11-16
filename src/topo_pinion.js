@@ -20,9 +20,9 @@ import { MATERIALS, pickPin, pickPinBelow } from './materials.js';
 import { Report, v, sub, frac } from './report.js';
 import {
   reportShafts, feat, part, inst, circ, BASIS, shaftPart, designInput, reportGearPair, explainInvolute, toothStrength,
-  reportLegibility, reportLife, gearTable, G, driveFeatures
+  reportLegibility, reportLife, gearTable, G, driveFeatures, dFlatPts
 } from './common.js';
-import { drumFeatures, hubTube, carryChain, designReset, drumFrame, reportBearing, digitStripEntities } from './drumcommon.js';
+import { drumFeatures, hubTube, hubRadius, carryChain, designReset, drumFrame, reportBearing, digitStripEntities } from './drumcommon.js';
 import { figure, chart, P as FP, C as FC, Ln, Tx } from './figs.js';
 import { xform } from './geom.js';
 
@@ -272,12 +272,12 @@ export function designPinionDrum(req) {
 
   // ------------------------------------------------- 7. input stage
   const Rspace = Math.min(Rd + coverClr + (req.H - fit.Hneed) / 2, Rd + 6) - 0.5;
-  const drive = designInput({ type: req.inputType, countsPerRev: req.countsPerRev, rpmIn: req.rpm, mat: mW, Tout: Ttot[0], Rspace: Math.max(Rd * 0.9, Rspace), Rdriven: Rd - 0.1, tZone: 3, dShaft: req.shaftD, dShaftIn: pickPin(clamp(req.shaftD * 0.8, 1, 4)), rep, lever: req.leverL > 0 ? req.leverL : undefined, inShaftLen: 16, top: Rd + coverClr + 1.0, obstacles: [{ c: [0, -a], r: dps / 2 + 0.2 }], mountNote: 'Screwed to the right side plate (2 × M1.6).', holdPinCrosses: true });
+  const drive = designInput({ type: req.inputType, countsPerRev: req.countsPerRev, rpmIn: req.rpm, mat: mW, Tout: Ttot[0], Rspace: Math.max(Rd * 0.9, Rspace), Rdriven: Rd - 0.1, tZone: 3, dShaft: req.shaftD, dShaftIn: pickPin(clamp(req.shaftD * 0.8, 1, 4)), rep, lever: req.leverL > 0 ? req.leverL : undefined, inShaftLen: 16, top: Rd + coverClr + 1.0, obstacles: [{ c: [0, -a], r: dps / 2 + 0.2 }], mountNote: 'Screwed to the right side plate (2 × M1.6).', holdPinCrosses: true, shaftOut: { dir: 1, wall: cl + tpl, ext: 6 } });
 
   // ------------------------------------------------- 8. reset
   let reset = null;
   if (req.reset) {
-    const r1 = Math.min(a - pin.ra - cl, P.g2.rf, rL) - 0.15, r0 = Math.max(req.shaftD / 2 + 0.7, 0.45 * r1);
+    const r1 = Math.min(a - pin.ra - cl, P.g2.rf, rL) - 0.15, r0 = Math.max(hubRadius(req.shaftD + 0.06, req.shaftD) + 0.1, 0.45 * r1);   // notch stays outside the hub tube
     reset = designReset(rep, { r0, r1, Tdrag: Tw, n, ts });
     reset.r0 = r0; reset.r1 = r1;
   }
@@ -311,7 +311,7 @@ export function designPinionDrum(req) {
     else {
       F.push(...driveFeatures(drive, z3, bore));
       for (const d of drive.featuresOnDriven) {
-        if (d.dflat) F.push(feat('Drive hub (D-flat bore)', circlePts(0, 0, Math.max(ds, 1.5 * ds), 64), z3, z3 + Math.max(1.5, ds), [{ pts: dFlat(ds / 2) }]));
+        if (d.dflat) F.push(feat('Drive hub (D-flat bore)', circlePts(0, 0, Math.max(ds, 1.5 * ds), 64), z3, z3 + Math.max(1.5, ds), [{ pts: dFlatPts(ds / 2) }]));
       }
     }
     F.push(hubTube(F, bore, ds));
@@ -360,14 +360,14 @@ export function designPinionDrum(req) {
   if (reset) {
     const fingerL = Rd + coverClr + 1.0 - reset.r0 + 0.2;
     const comb = [];
-    const combLen = totalStack + 2;
+    const combLen = totalStack;                 // the bar fits between the side plates
     comb.push(feat('Bar', [[-combLen / 2, 0], [combLen / 2, 0], [combLen / 2, 1.5], [-combLen / 2, 1.5]], 0, Math.max(1.2, camW)));
     parts.push(part('reset_comb', 'Reset comb', 1, 'BRASS', [comb[0], ...xs.map((xx, k) => feat(`Finger ${k}`, [[xx - 0.0, -fingerL], [xx + camW, -fingerL], [xx + camW, 0.01], [xx, 0.01]].map(p => [p[0], p[1]]), 0, Math.max(1.2, camW)))], { group: 'Reset', table: [['Fingers', n], ['Stroke', `${fmt(reset.r1 - reset.r0 + 0.4, 2)} mm`]], notes: ['Spring-returned; fingers enter the cam gaps between wheels.'] }));
     insts.push(inst('reset_comb', 'reset_comb', [0, reset.r1 + 0.3 + fingerL, -Math.max(1.2, camW) / 2], BASIS.I, { explode: [0, 14, 0], resetKey: true }));
   }
   // frame
   let yTop = Math.max(Rd + coverClr + 1.0, drive.topE ?? 0), yBot = -Math.max(Rd + coverClr, drive.below + 0.8) - 0.4;
-  let zFront = Rd + coverClr, zBack = -Math.max(a + pin.ra + cl + 1.2, (drive.back ?? 0) + 0.8);
+  let zFront = Math.max(Rd + coverClr, (drive.front ?? 0) + 0.5), zBack = -Math.max(a + pin.ra + cl + 1.2, (drive.back ?? 0) + 0.8);
   if (drive.holdPivot) {                      // the holding-pawl pin is fixed in the side plate: keep ≥1.5 mm of plate round it
     const [hx, hy] = drive.holdPivot.c, e = drive.holdPivot.r + 1.6;
     yTop = Math.max(yTop, hx + e); yBot = Math.min(yBot, hx - e); zFront = Math.max(zFront, hy + e); zBack = Math.min(zBack, hy - e);
@@ -375,7 +375,7 @@ export function designPinionDrum(req) {
   const holes = [{ c: [0, 0], r: (ds + 0.02) / 2 }, { c: [0, -a], r: (dps + 0.02) / 2 }];
   if (drive.holdPivot) holes.push({ ...drive.holdPivot, rightOnly: true });
   const coverHoles = drive.type === 'worm' ? [{ c: [xDrive + drive.gearData.cz, -drive.gearData.a], r: drive.parts.find(p => p.id === 'in_shaft').shaft.d / 2 + 0.1 }] : [];
-  if (drive.type === 'spur') holes.push({ c: [-drive.gearData.a, 0], r: 0.6, rightOnly: true });
+  if (drive.shaftHole) holes.push({ ...drive.shaftHole, rightOnly: true });
   const hcW = 0.85 * pitch;
   const frame = drumFrame({ xL, xR, yTop, yBot, zFront, zBack, tpl, mat: req.frameMat, holesLocal: holes, winW: totalStack - 1, winH: Math.min(hcW, Rd), winX: 0, coverTransparent: false, coverHoles });
   parts.push(...frame.parts); insts.push(...frame.insts);
@@ -394,14 +394,13 @@ export function designPinionDrum(req) {
   // ================================================================ KINEMATICS
   const kin = (count) => {
     const isR = drive.type === 'ratchet';
-    let u, strokePhase = 0;
-    if (isR) { const f = count - Math.floor(count); u = Math.floor(count) + Math.min(1, f / 0.5); strokePhase = f < 0.5 ? f / 0.5 : 1 - (f - 0.5) / 0.5; }
-    else u = count;
+    let u = count, strokePhase = 0, fStroke = 0;
+    if (isR) ({ u, sp: strokePhase, f: fStroke } = drive.strokeKin(count));
     const pos = carryChain(u, n, 1, s => s);
     const A = {};
     pos.forEach((p, i) => { A[`w${i}`] = -TAU * p / 10; });
     for (let i = 0; i < n - 1; i++) A[`p${i}`] = TAU * pos[i + 1] / 10 * zg / zp;
-    Object.assign(A, drive.kin(A.w0, strokePhase, count - Math.floor(count)));
+    Object.assign(A, drive.kin(A.w0, strokePhase, fStroke));
     return { angles: A, pos };
   };
   const summary = {
@@ -411,4 +410,3 @@ export function designPinionDrum(req) {
   };
   return { rep, parts, insts, kin, summary, axis: 'X', viewAxis: [0, 0, 1], digitAngle: PI / 2 };
 }
-function dFlat(r) { const pts = []; const flat = 0.8 * r; for (let i = 0; i <= 64; i++) { const a = -Math.acos(flat / r) + (TAU - 2 * Math.acos(flat / r)) * i / 64 + Math.acos(flat / r) * 2; } const a0 = Math.acos(flat / r); for (let i = 0; i <= 60; i++) { const t = a0 + (TAU - 2 * a0) * i / 60; pts.push([r * Math.cos(t), r * Math.sin(t)]); } return pts; }

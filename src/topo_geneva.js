@@ -10,8 +10,8 @@ import { makeGear, gearPair, xMinUndercut, STD_MODULES, topPair } from './gear.j
 import { genevaGeometry, genevaWheelProfile, genevaDriverProfile, genevaKinematics, genevaPeaks } from './mechanisms.js';
 import { MATERIALS, pickPin, pickPinBelow } from './materials.js';
 import { Report, v, sub, frac } from './report.js';
-import { reportShafts, feat, part, inst, circ, BASIS, shaftPart, designInput, reportGearPair, explainInvolute, toothStrength, reportLegibility, reportLife, gearTable, G, driveFeatures } from './common.js';
-import { drumFeatures, hubTube, carryChain, designReset, drumFrame, reportBearing, digitStripEntities } from './drumcommon.js';
+import { reportShafts, feat, part, inst, circ, BASIS, shaftPart, designInput, reportGearPair, explainInvolute, toothStrength, reportLegibility, reportLife, gearTable, G, driveFeatures, dFlatPts } from './common.js';
+import { drumFeatures, hubTube, hubRadius, carryChain, designReset, drumFrame, reportBearing, digitStripEntities } from './drumcommon.js';
 import { figure, chart, P as FP, C as FC, Ln, Tx } from './figs.js';
 import { xform } from './geom.js';
 
@@ -82,6 +82,8 @@ export function designGenevaDrum(req) {
   ]);
   const shaftClear = C - g.Rw - g.cl - req.shaftD / 2;
   rep.ok(shaftClear > 0.15, `Geneva wheel clears the main shaft by ${fmt(shaftClear, 2)} mm.`, `Geneva wheel reaches the main shaft (clearance ${fmt(shaftClear, 2)} mm): use fewer slots, a smaller main shaft or larger module.`);
+  const slotWall = g.slotBottom - g.slotW / 2 - (dcs + 0.05) / 2;
+  rep.ok(slotWall >= 0.4, `Geneva slots end ${fmt(slotWall, 2)} mm short of the countershaft bore.`, `The Geneva slots run into the countershaft bore (wall ${fmt(slotWall, 2)} mm): with ${ns} slots the crank radius is ${fmt(g.r2 / C * 100, 0)} % of the centre distance and leaves no hub. Use more slots.`);
   const armWall = Math.max(0.5, Math.min(0.8, C - dcs / 2 - cl - g.r2 - dPin / 2 - 0.05));   // wall round the pressed roller pin
   const crankR = g.r2 + dPin / 2 + armWall;
   rep.ok(crankR < C - dcs / 2 - cl, `Crank arm tip (sweeps R ${fmt(crankR, 2)}) clears the countershaft (${fmt(C - dcs / 2, 2)}).`, `Crank arm tip (R ${fmt(crankR, 2)}) collides with the countershaft at ${fmt(C - dcs / 2, 2)}.`);
@@ -142,9 +144,9 @@ export function designGenevaDrum(req) {
   rep.ok(st.sf >= 1.5, `Countershaft pinion safety factor ${fmt(st.sf, 2)} at ${req.rpm} rpm.`, `Countershaft pinion over-stressed (S = ${fmt(st.sf, 2)}).`);
 
   const Rspace = Math.max(Rd * 0.9, Math.min(Rd + coverClr + (req.H - fit.Hneed) / 2, Rd + 6) - 0.5);
-  const drive = designInput({ type: req.inputType, countsPerRev: req.countsPerRev, rpmIn: req.rpm, mat: mW, Tout: Ttot[0], Rspace, Rdriven: Rd - 0.1, tZone: 3, dShaft: req.shaftD, dShaftIn: pickPin(clamp(req.shaftD * 0.8, 1, 4)), rep, lever: req.leverL > 0 ? req.leverL : undefined, inShaftLen: 16, top: Rd + coverClr + 1.0, obstacles: [{ c: [0, -C], r: dcs / 2 + 0.2 }], mountNote: 'Screwed to the right side plate (2 × M1.6).', holdPinCrosses: true });
+  const drive = designInput({ type: req.inputType, countsPerRev: req.countsPerRev, rpmIn: req.rpm, mat: mW, Tout: Ttot[0], Rspace, Rdriven: Rd - 0.1, tZone: 3, dShaft: req.shaftD, dShaftIn: pickPin(clamp(req.shaftD * 0.8, 1, 4)), rep, lever: req.leverL > 0 ? req.leverL : undefined, inShaftLen: 16, top: Rd + coverClr + 1.0, obstacles: [{ c: [0, -C], r: dcs / 2 + 0.2 }], mountNote: 'Screwed to the right side plate (2 × M1.6).', holdPinCrosses: true, shaftOut: { dir: 1, wall: cl + tpl, ext: 6 } });
   let reset = null;
-  if (req.reset) { const r1 = Math.min(C - g.Rw - g.cl - 0.2, Rd - ts - 0.3, P.g2.rf), r0 = Math.max(req.shaftD / 2 + 0.7, 0.45 * r1); reset = designReset(rep, { r0, r1, Tdrag: Tw, n, ts }); reset.r0 = r0; reset.r1 = r1; }
+  if (req.reset) { const r1 = Math.min(C - g.Rw - g.cl - 0.2, Rd - ts - 0.3, P.g2.rf), r0 = Math.max(hubRadius(req.shaftD + 0.06, req.shaftD) + 0.1, 0.45 * r1); reset = designReset(rep, { r0, r1, Tdrag: Tw, n, ts }); reset.r0 = r0; reset.r1 = r1; }
 
   rep.sec('life', 'Bearings, fits and life', '⏱');
   reportBearing(rep, { d: req.shaftD, L: tGe + tA + wd + tG, F: massW / 1000 * G + Ftooth, n: rpmU, mat: mW, label: 'Units wheel on main shaft' });
@@ -175,7 +177,7 @@ export function designGenevaDrum(req) {
     const z3 = zGe + tGe + tA + wd;
     if (!isUnits) F.push(feat(`Driven gear ${zg} T`, makeGear({ m, z: zg, x: xg, k: P.k, phase: -PI / 2 + PI / zg }).outline(), z3, z3 + tG, [circ(bore / 2)]));
     else { F.push(...driveFeatures(drive, z3, bore)); for (const d of drive.featuresOnDriven) {
-      if (d.dflat) F.push(feat('Drive hub (D-flat bore)', circlePts(0, 0, 1.5 * ds, 64), z3, z3 + Math.max(1.5, ds), [circ(ds / 2)]));
+      if (d.dflat) F.push(feat('Drive hub (D-flat bore)', circlePts(0, 0, 1.5 * ds, 64), z3, z3 + Math.max(1.5, ds), [{ pts: dFlatPts(ds / 2) }]));
     } }
     F.push(hubTube(F, bore, ds));
     return F;
@@ -239,18 +241,19 @@ export function designGenevaDrum(req) {
   const DF = { origin: [xs[0] + zGe + tGe + tA + wd, 0, 0], basis: [[0, 1, 0], [0, 0, 1], [1, 0, 0]] };
   for (const pt of drive.parts) parts.push(pt); for (const it of drive.inst) insts.push({ ...it, frame: DF });
   if (reset) {
-    const fingerL = Rd + coverClr + 1.0 - reset.r0 + 0.2, combLen = total + 2, tw = Math.max(1.2, camW);
+    const fingerL = Rd + coverClr + 1.0 - reset.r0 + 0.2, combLen = total, tw = Math.max(1.2, camW);
     parts.push(part('reset_comb', 'Reset comb', 1, 'BRASS', [feat('Bar', [[-combLen / 2, 0], [combLen / 2, 0], [combLen / 2, 1.5], [-combLen / 2, 1.5]], 0, tw), ...xs.map((xx, k) => feat(`Finger ${k}`, [[xx, -fingerL], [xx + camW, -fingerL], [xx + camW, 0.01], [xx, 0.01]], 0, tw))], { group: 'Reset' }));
     insts.push(inst('reset_comb', 'reset_comb', [0, reset.r1 + 0.3 + fingerL, -tw / 2], BASIS.I, { explode: [0, 14, 0] }));
   }
   let yTop = Math.max(Rd + coverClr + 1.0, drive.topE ?? 0), yBot = -Math.max(Rd + coverClr, drive.below + 0.8) - 0.4;
-  let zFront = Rd + coverClr, zBack = -Math.max(C + Math.max(g.Rw, P.g1.ra) + cl + 1.2, (drive.back ?? 0) + 0.8);
+  let zFront = Math.max(Rd + coverClr, (drive.front ?? 0) + 0.5), zBack = -Math.max(C + Math.max(g.Rw, P.g1.ra) + cl + 1.2, (drive.back ?? 0) + 0.8);
   if (drive.holdPivot) {                      // the holding-pawl pin is fixed in the side plate: keep ≥1.5 mm of plate round it
     const [hx, hy] = drive.holdPivot.c, e = drive.holdPivot.r + 1.6;
     yTop = Math.max(yTop, hx + e); yBot = Math.min(yBot, hx - e); zFront = Math.max(zFront, hy + e); zBack = Math.min(zBack, hy - e);
   }
   const holes = [{ c: [0, 0], r: (ds + 0.02) / 2 }, { c: [0, -C], r: (dcs + 0.02) / 2 }];
   if (drive.holdPivot) holes.push({ ...drive.holdPivot, rightOnly: true });
+  if (drive.shaftHole) holes.push({ ...drive.shaftHole, rightOnly: true });
   const coverHoles = drive.type === 'worm' ? [{ c: [DF.origin[0] + drive.gearData.cz, -drive.gearData.a], r: drive.parts.find(p => p.id === 'in_shaft').shaft.d / 2 + 0.1 }] : [];
   const frame = drumFrame({ xL, xR, yTop, yBot, zFront, zBack, tpl, mat: req.frameMat, holesLocal: holes, winW: total - 1, winH: Math.min(0.85 * TAU * Rd / 10, Rd), winX: 0, coverHoles });
   parts.push(...frame.parts); insts.push(...frame.insts);
@@ -265,12 +268,12 @@ export function designGenevaDrum(req) {
 
   const law = s => { const th = a0 * (1 - 2 * s); const t3 = genevaKinematics(g, th).angle; return (beta - t3) / (2 * beta); };
   const kin = (count) => {
-    const isR = drive.type === 'ratchet'; let u, sp = 0;
-    if (isR) { const f = count - Math.floor(count); u = Math.floor(count) + Math.min(1, f / 0.5); sp = f < 0.5 ? f / 0.5 : 1 - (f - 0.5) / 0.5; } else u = count;
+    const isR = drive.type === 'ratchet'; let u = count, sp = 0, fStroke = 0;
+    if (isR) ({ u, sp, f: fStroke } = drive.strokeKin(count));
     const pos = carryChain(u, n, window, law, centre);
     const A = {}; pos.forEach((p, i) => A[`w${i}`] = -TAU * p / 10);
     for (let i = 0; i < n - 1; i++) A[`c${i}`] = 2 * beta * pos[i + 1];
-    Object.assign(A, drive.kin(A.w0, sp, count - Math.floor(count)));
+    Object.assign(A, drive.kin(A.w0, sp, fStroke));
     return { angles: A, pos };
   };
   const summary = { topology: `Drum counter — Geneva transfer (${ns} slots)`, toothSF: st.sf, toothMat: mP, digits: n, capacity: 10 ** n - 1, charHeight: hc, module: m, drumD: 2 * Rd, readDist: leg.dMin / 1000, Tin: drive.Tin, rpmMax: rpmMax * 10 / req.countsPerRev, env, drive: drive.type, carrySpread: window, partsCount: parts.reduce((s, p) => s + p.qty, 0) };

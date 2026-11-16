@@ -43,7 +43,7 @@ for (const [name, fn] of topos) for (const inputType of ['auto', 'ratchet']) {
   for (const p of d.parts.filter(isMadePart)) for (const key of ['mould', 'fdm', 'sla', 'sls']) {
     const c = key === 'mould' ? null : compensatePart(p, MFG[key], base.clearance);
     const r = await partSTL(p, 1, p.id, c); solids++;
-    if (!r.manifold || !(r.vol > 0)) fail(`${name}/${inputType}: STL ${p.id} (${key}) manifold=${r.manifold} vol=${r.vol}`);
+    if (!r.manifold || !(r.vol > 0) || r.bodies !== 1) fail(`${name}/${inputType}: STL ${p.id} (${key}) manifold=${r.manifold} vol=${r.vol} bodies=${r.bodies}`);
   }
 }
 

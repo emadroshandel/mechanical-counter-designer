@@ -1,4 +1,4 @@
-# Runs the regression test (75 designs, DXF + print-ready STL solids) on every push and pull request.
+# Runs the regression tests (75 designs, DXF + print-ready STL solids, then the assembly interference test) on every push and pull request.
 name: Test
 on:
   push:

@@ -51,7 +51,10 @@ export function toDXF(ents, title = 'Mechanical counter') {
   return o.join('\r\n') + '\r\n';
 }
 // R12 text is 8-bit: map common symbols to AutoCAD control codes
+const GREEK = { 'α': 'alpha', 'β': 'beta', 'γ': 'gamma', 'δ': 'delta', 'ε': 'eps', 'η': 'eta', 'θ': 'theta', 'λ': 'lambda', 'μ': 'u', 'µ': 'u', 'π': 'pi', 'ρ': 'rho', 'σ': 'sigma', 'τ': 'tau', 'φ': 'phi', 'ψ': 'psi', 'ω': 'omega', 'Δ': 'd' };
 function ascii(s) {
+  s = s.replace(/→/g, '->').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≈/g, '~').replace(/−/g, '-').replace(/[′’]/g, "'")
+    .replace(/[₀-₉]/g, c => String(c.charCodeAt(0) - 0x2080)).replace(/²/g, '2').replace(/³/g, '3').replace(/[α-ωµΔ]/g, c => GREEK[c] ?? '?');
   return s.replace(/Ø/g, '%%c').replace(/°/g, '%%d').replace(/±/g, '%%p').replace(/×/g, 'x').replace(/·/g, '.')
     .replace(/[↻↺]/g, '').replace(/\^/g, '').replace(/—/g, '-').replace(/–/g, '-').replace(/[^\x20-\x7E]/g, '?');
 }

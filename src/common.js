@@ -3,10 +3,10 @@
 //   part/instance helpers, gear-pair reporting, tooth strength and carry-impact
 //   checks, digit legibility, input (drive) stage design, life & bearings.
 // ============================================================================
-import { PI, TAU, rad, deg, fmt, circlePts, samplePolar, simplifyClosed, xform, wrap, area as polyArea } from './geom.js';
+import { PI, TAU, rad, deg, fmt, clamp, circlePts, samplePolar, simplifyClosed, xform, wrap, area as polyArea } from './geom.js';
 import { designCompression, designTorsion, WIRE } from './springs.js';
 import { makeGear, gearPair, xMinUndercut, zMinUndercut, lewisY, STD_MODULES } from './gear.js';
-import { ratchetGeometry, ratchetOutline, pawlOutline, leverOutline, roundedRect, thickPath, slotOutline, polyDist } from './mechanisms.js';
+import { ratchetGeometry, ratchetOutline, wedgePawl, leverOutline, roundedRect, thickPath, removeLoops, slotOutline, polyDist } from './mechanisms.js';
 import { MATERIALS, pickPin } from './materials.js';
 import { v, sub, frac } from './report.js';
 import { figure, P as FP, C as FC, Ln, Tx } from './figs.js';
@@ -160,8 +160,10 @@ export function designInput(ctx) {
     // module: driven gear must fit inside the available radius
     // driven gear must clear the transfer shaft (Rdriven); pinion must stay inside the envelope (Rspace)
     const fitsS = mm => { const Q = gearPair(z1, z2, mm, rad(20), x1, x2); return Q.g2.ra <= ctx.Rdriven && Q.a + Q.g1.ra <= ctx.Rspace; };
-    let m = STD_MODULES.filter(fitsS).pop() ?? 0.2;
+    const mFit = STD_MODULES.filter(fitsS).pop();
+    let m = mFit ?? 0.2;
     const P = gearPair(z1, z2, m, rad(20), x1, x2);
+    if (mFit === undefined) rep.check('fail', `A single spur stage of ${z2}:${z1} does not fit: even at module ${m} the driven gear is Ø${fmt(P.g2.da, 1)} mm, but only Ø${fmt(2 * ctx.Rdriven, 1)} mm is free beside the units member (and ${fmt(ctx.Rspace, 1)} mm radially for the pinion). Use the worm drive (or "auto") for this ratio, or change the counts per revolution.`);
     const b = Math.max(1.2, 3 * m);
     out.width = b + zoneZ; out.below = P.a + P.g1.ra;
     out.eta = 0.98; out.Tin = ctx.Tout / (P.ratio * out.eta);
@@ -178,12 +180,21 @@ export function designInput(ctx) {
     const gPin = makeGear({ m, z: z1, x: x1, k: P.k, phase: 0 });              // tooth at +x (toward driven)
     const lig = gPin.rf - ctx.dShaftIn / 2, ligMin = Math.max(0.6, m), pinInt = lig < ligMin;
     if (pinInt) rep.note(`The ${z1}-tooth input pinion's root circle (r = ${fmt(gPin.rf, 2)} mm) leaves only ${fmt(lig, 2)} mm of wall round a Ø${ctx.dShaftIn} shaft (minimum max(0.6 mm, m) = ${fmt(ligMin, 2)}). So the pinion is cut integral with the input shaft: a one-piece pinion shaft, turned in brass or moulded.`);
-    out.parts.push(part('in_gear', pinInt ? `Input pinion shaft ${z1}T m${m} (one piece)` : `Input pinion ${z1}T m${m}`, 1, pinInt ? 'BRASS' : mat, [feat('Pinion', gPin.outline(), 0, b, pinInt ? [] : [circ(ctx.dShaftIn / 2)])],
-      { table: gearTable(gPin, b), group: 'Input stage', color: MATERIALS[pinInt ? 'BRASS' : mat].color, notes: pinInt ? ['Teeth cut on the input shaft (pinion shaft); the shaft ends are the journals.'] : [] }));
-    out.parts.push(shaftPart('in_shaft', 'Input shaft', 1, ctx.dShaftIn, ctx.inShaftLen ?? 20));
+    // (the shaft extents zs0…zs1 are set just below; a one-piece pinion shaft carries its journal as a feature)
+    const so = ctx.shaftOut ?? { dir: 1, wall: 1.5, ext: 6 };
+    const zs0 = so.dir > 0 ? zoneZ - 0.2 : -(so.wall + so.ext), zs1 = so.dir > 0 ? out.width + so.wall + so.ext : zoneZ + b + 0.3;
+    out.parts.push(part('in_gear', pinInt ? `Input pinion shaft ${z1}T m${m} (one piece)` : `Input pinion ${z1}T m${m}`, 1, pinInt ? 'BRASS' : mat,
+      [feat('Pinion', gPin.outline(), 0, b, pinInt ? [] : [circ(ctx.dShaftIn / 2)]),
+        // journals on both sides of the teeth (never through them: the shaft may be larger than the root circle)
+        ...(pinInt ? [[zs0 - zoneZ, 0], [b, zs1 - zoneZ]].filter(z => z[1] - z[0] > 0.05).map(z => feat('Shaft journal', circlePts(0, 0, ctx.dShaftIn / 2, 48), z[0], z[1])) : [])],
+      { table: [...gearTable(gPin, b), ...(pinInt ? [['Shaft', `Ø${fmt(ctx.dShaftIn)} h8 × ${fmt(zs1 - zs0, 2)}`]] : [])], group: 'Input stage', color: MATERIALS[pinInt ? 'BRASS' : mat].color, notes: pinInt ? ['Teeth cut on the input shaft (pinion shaft); the shaft runs in the frame plate on the drive side.'] : [] }));
+    // The input shaft starts at the pinion and leaves through the frame plate on the drive side (it must not cross the
+    // units member).  shaftOut: dir +1 = plate beyond the drive zone, −1 = plate behind it; wall = gap + plate; ext = stub outside.
+    out.shaftHole = { c: [-P.a, 0], r: (ctx.dShaftIn + 0.02) / 2, note: `Ø${fmt(ctx.dShaftIn + 0.02, 2)} hole: input-shaft bearing.` };
+    if (!pinInt) out.parts.push(shaftPart('in_shaft', 'Input shaft', 1, ctx.dShaftIn, zs1 - zs0, 'SS303', ['Runs in the frame plate on the drive side; the pinion is overhung.']));
     out.featuresOnDriven.push({ gear: gDriven, b, z0: zoneZ, z1: zoneZ + b, name: `Driven gear ${z2}T` });
     out.inst.push(inst('in_gear', 'in_gear', [-P.a, 0, zoneZ], BASIS.I, { spin: 'input', explode: [-6, 0, 6] }));
-    out.inst.push(inst('in_shaft', 'in_shaft', [-P.a, 0, zoneZ + b / 2 - (ctx.inShaftLen ?? 20) / 2], BASIS.I, { spin: 'input', explode: [-6, 0, 12] }));
+    if (!pinInt) out.inst.push(inst('in_shaft', 'in_shaft', [-P.a, 0, zs0], BASIS.I, { spin: 'input', explode: [-6, 0, 12] }));
     out.kin = (unitsAngle) => ({ input: -unitsAngle * P.ratio });
     out.gearData = { z1, z2, m, a: P.a };
     return out;
@@ -199,7 +210,8 @@ export function designInput(ctx) {
     const qBase = mm => Math.min(20, Math.max(8, Math.ceil((ctx.dShaftIn + 2 * Math.max(0.6, mm)) / mm + 2.5)));
     const fitsQ = (mm, qq) => mm * (z2 + 2) / 2 <= ctx.Rdriven && mm * (z2 / 2 + qq + 1) <= ctx.Rspace;
     const mLock = qLock <= 16 ? STD_MODULES.filter(mm => fitsQ(mm, Math.max(qBase(mm), qLock))).pop() : undefined;
-    const mFree = STD_MODULES.filter(mm => fitsQ(mm, qBase(mm))).pop() ?? 0.2;
+    const mFree0 = STD_MODULES.filter(mm => fitsQ(mm, qBase(mm))).pop(), mFree = mFree0 ?? 0.2;
+    if (mFree0 === undefined) rep.check('fail', `The worm drive does not fit: a ${z2}-tooth worm wheel at the smallest module (0.2) is Ø${fmt(0.2 * (z2 + 2), 1)} mm, but only Ø${fmt(2 * ctx.Rdriven, 1)} mm is free beside the units member. Increase the counts per revolution or the envelope height.`);
     // keep self-locking unless it costs more than one module step
     const useLock = mLock !== undefined && mLock >= 0.8 * mFree;
     let m = useLock ? mLock : mFree;
@@ -235,7 +247,7 @@ export function designInput(ctx) {
     if (wormIntegral) rep.note(`The worm root (Ø${fmt(d1 - 2.5 * m, 2)}) leaves less than ${fmt(Math.max(0.6, m), 2)} mm of wall round a Ø${ctx.dShaftIn} shaft, so the worm is cut integral with its shaft (a one-piece turned worm shaft).`);
     out.parts.push(part('worm', wormIntegral ? `Worm shaft ${s}-start m${m} (one piece)` : `Worm ${s}-start m${m}`, 1, 'BRASS', [feat('Worm', circlePts(0, 0, d1 / 2 + m, 48), 0, Lw, wormIntegral ? [] : [circ(ctx.dShaftIn / 2)])],
       { kind: 'worm', table: [['Type', `ZA worm, ${s} start(s), right-hand`], ['Axial module', `${m}`], ['d₁ / d_a1 / d_f1', `${fmt(d1)} / ${fmt(d1 + 2 * m)} / ${fmt(d1 - 2.5 * m)}`], ['Lead', `${fmt(PI * m * s)} mm`], ['Lead angle', `${fmt(deg(lam), 2)}°`], ['Length', `${fmt(Lw)} mm`]], group: 'Input stage', worm: { m, s, d1, L: Lw, rb: wormIntegral ? 0 : ctx.dShaftIn / 2 } }));
-    out.parts.push(shaftPart('in_shaft', 'Input (worm) shaft', 1, ctx.dShaftIn, Lw + 12));
+    out.parts.push(shaftPart('in_shaft', wormIntegral ? 'Worm shaft blank (the worm thread is cut on this shaft)' : 'Input (worm) shaft', 1, ctx.dShaftIn, Lw + 12, 'SS303', wormIntegral ? ['One piece with the worm: the part "worm" gives the thread geometry to cut at mid-length, it is not a separate piece.'] : []));
     // worm axis along local y, centre at (−a, 0, zoneZ + b2/2)
     const wb = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]; // local z of worm → −y
     out.inst.push(inst('worm', 'worm', [-a, Lw / 2, cz], wb, { spin: 'input', explode: [-8, 0, 0] }));
@@ -246,15 +258,17 @@ export function designInput(ctx) {
   }
   if (type === 'ratchet') {
     const N = Math.round(10 / k);
-    if (Math.abs(N - 10 / k) > 1e-9) rep.check('fail', `A ratchet needs an integer number of teeth per revolution (10 / counts-per-stroke).`);
+    if (Math.abs(N - 10 / k) > 1e-9) rep.check('fail', `A ratchet needs an integer number of teeth per revolution (10 / counts-per-stroke); ${fmt(k)} counts per stroke gives ${fmt(10 / k, 3)}. Use 0.5, 1, 2 or 2.5.`);
+    if (N < 4) rep.check('fail', `A stroke drive cannot add ${fmt(k)} counts per press: that needs a ${N}-tooth ratchet and a lever swing of ${fmt(360 / Math.max(1, N) + 6, 0)}°. Use at most 2.5 counts per stroke (4 teeth), or a geared drive.`);
     const obst = ctx.obstacles ?? [];
     let Ro = Math.min(ctx.Rdriven * 0.95, ctx.Rspace * 0.92);
     for (const o of obst) Ro = Math.min(Ro, Math.hypot(...o.c) - o.r - 0.5);
-    const gam = Math.max(rad(12), Math.atan(M.mu) + rad(6));     // undercut: tan γ must exceed μ with margin
-    const r = ratchetGeometry(N, Ro, { gamma: gam });
+    const mu = Math.max(M.mu, MATERIALS.STEEL.mu);              // steel pawl on the ratchet material
+    const gam = Math.max(rad(12), Math.atan(mu) + rad(6));       // engagement angle: tan γe must exceed μ with margin
+    const r = ratchetGeometry(N, Ro, { gamma: 0 });               // radial tooth faces
     const b = Math.max(1.5, 0.12 * Ro);
     const over = rad(6), stroke = TAU / N + over;
-    const mu = M.mu, selfEngage = Math.tan(r.gamma) > mu;
+    if (r.h < 0.5) rep.check('warn', `The ${N}-tooth ratchet has teeth only ${fmt(r.h, 2)} mm deep on a Ø${fmt(2 * Ro, 1)} mm wheel, too fine for a reliable pawl (≥ 0.5 mm). Use more counts per stroke or a larger counter.`);
     out.eta = 0.9; out.Tin = ctx.Tout / 0.9;
     // ---------------------------------------------------------- pawls
     const bossR = Math.max(1, r.h * 0.8);
@@ -273,17 +287,21 @@ export function designInput(ctx) {
       const score = Math.min(c, 5) - 0.02 * dA;
       if (score > bestC) { bestC = score; leverAng = a0; }
     }
-    const delta = Math.acos(r.Rr / pivR);                 // pawl line tangent to the root circle at the nose
+    // wedge-nosed pawl seated in a tooth space; pivot placed for the engagement angle γe (see wedgePawl)
+    const pawlW = Math.max(1, r.h * 0.9);
+    const PW = wedgePawl(r, pivR, pawlW, bossR, gam);
+    const delta = PW.delta, selfEngage = Math.tan(PW.gEff) > mu;
     const noseAng = leverAng - delta;
-    const off = Math.atan2(r.h * Math.tan(r.gamma), r.Rr);
-    const tooth = xform(ratchetOutline(r, 0), noseAng - off);   // a tooth face lands exactly at the pawl nose
+    // At rest the lever is retracted by the overtravel, so the drive pawl sits `over` behind the face it will push;
+    // the wheel is held by the holding pawl, which is seated on a face.  Faces therefore lie at noseAng − over − k·pitch.
+    const faceAng = noseAng - over;
+    const tooth = xform(ratchetOutline(r, 0), faceAng);
     out.featuresOnDriven.push({ outline: tooth, b, z0: 0, z1: zoneZ + b, name: `Ratchet ${N}T` });
     const piv = [pivR * Math.cos(leverAng), pivR * Math.sin(leverAng)];
-    const nose = [(r.Rr + 0.04) * Math.cos(noseAng), (r.Rr + 0.04) * Math.sin(noseAng)];
-    const pawlW = Math.max(1, r.h * 0.9);
-    const pawl = pawlOutline([0, 0], [nose[0] - piv[0], nose[1] - piv[1]], pawlW, bossR);
+    const nose = xform([PW.nose], noseAng)[0];
+    const pawl = xform(PW.outline, noseAng);
     const pinD = pickPin(Math.max(0.8, r.h * 0.6));
-    const lift = Math.atan2(r.h * 1.15, pivR - r.Rr + 1e-6) * 0.9;
+    const lift = PW.lift;                                          // largest swing while riding over a tooth
     // ---------------------------------------------------------- lever & plunger geometry (drive frame: x up, y front)
     // The button is pressed DOWN; counting is CW (−θ), so the lever tip must sit BEHIND the axis (−y):
     // rest angle θr = −90° + s/2, end of stroke −90° − s/2.  Pin travel (vertical) T = 2·L·sin(s/2).
@@ -316,23 +334,29 @@ export function designInput(ctx) {
     const path = [piv, [0, 0]];
     if (blockers.length && reach === 'behind') { const nA = 24; for (let i = 0; i <= nA; i++) { const t = psi + (thR - psi) * i / nA; path.push([L * Math.cos(t), L * Math.sin(t)]); } }
     else path.push([L * Math.cos(thR), L * Math.sin(thR)]);
-    const lever = thickPath(path, wl);
+    // sharp bends make the offset outline cross itself in small loops: cut them out; a large loss means the arm really folds
+    const lever0 = thickPath(path, wl), lever = removeLoops(lever0), lost = 1 - Math.abs(polyArea(lever)) / Math.abs(polyArea(lever0));
+    if (lost > 0.03) rep.check('fail', `The cranked stroke lever folds over itself: there is not enough room to pass the shaft behind the counter with a ${fmt(L, 1)} mm lever. Enter a longer lever length, or allow a larger envelope so the space round the shaft grows.`);
     const tipP = [L * Math.cos(thR), L * Math.sin(thR)];
     // holding pawl (frame-mounted): choose the tooth position farthest from the lever, pawl and obstacles
     const hCand = [];
+    // the button cap and return spring stand above the bushing and are wide enough to cross the pawl plane:
+    // keep the holding pawl (seated and swung out) clear of that column
+    const colX0 = L * Math.cos(thR) + hy / 2 + 0.8 + Math.max(3, 1.5 * dStem) + 0.3, colHalf = (dStem + 6.8) / 2 + 0.3;
     for (let kk = 1; kk < N; kk++) {
-      const hA = noseAng - kk * TAU / N, hP = [pivR * Math.cos(hA + delta), pivR * Math.sin(hA + delta)];
-      const hN = [(r.Rr + 0.04) * Math.cos(hA), (r.Rr + 0.04) * Math.sin(hA)];
-      const poly = xform(pawlOutline([0, 0], [hN[0] - hP[0], hN[1] - hP[1]], pawlW, bossR), 0, hP[0], hP[1]);
+      const hA = faceAng - kk * TAU / N, hP = [pivR * Math.cos(hA + delta), pivR * Math.sin(hA + delta)];
+      const hN = xform([PW.nose], hA)[0];
+      const poly = xform(xform(PW.outline, hA), 0, hP[0], hP[1]);
       let c = Infinity;
       for (const o of obst) c = Math.min(c, ...poly.map(p => Math.hypot(p[0] - o.c[0], p[1] - o.c[1]) - o.r));
+      for (const p of [...poly, ...xform(xform(PW.outline, hA + lift), 0, hP[0], hP[1])]) c = Math.min(c, Math.max(colX0 - p[0], Math.abs(p[1] - yp) - colHalf));
       if (ctx.holdPinCrosses) for (let j = 0; j <= 8; j++) { const lv = xform(lever, -stroke * j / 8); c = Math.min(c, polyDist(hP, lv) - pinD / 2, Math.abs(hP[1] - yp) - dStem / 2 - pinD / 2 - 0.3 + (hP[0] < 0 ? 5 : 0)); }
       c = Math.min(c, Math.hypot(hP[0] - piv[0], hP[1] - piv[1]) - 2 * bossR - 1);
       hCand.push({ kk, hA, hP, hN, poly, c });
     }
     hCand.sort((p, q) => q.c - p.c);
     const H = hCand[0], hPiv = H.hP;
-    const hold = pawlOutline([0, 0], [H.hN[0] - hPiv[0], H.hN[1] - hPiv[1]], pawlW, bossR);
+    const hold = xform(PW.outline, H.hA);
     // axial planes: A ratchet + pawls | B lever | C plunger yoke + stem
     const zA = zoneZ, zB = zoneZ + b + 0.2, bl = b, zC = zB + bl + 0.2, ty = dStem, zc = zC + ty / 2;
     const width = zC + ty + 1.0;
@@ -362,7 +386,8 @@ export function designInput(ctx) {
     const xPin0 = L * Math.cos(thR);                         // = T/2
     const yokeTop = xPin0 + hy / 2, tc = 0.8, hb = Math.max(3, 1.5 * dStem);
     let leverTop = -Infinity; for (const p of lever) leverTop = Math.max(leverTop, p[0]);
-    const topReq = Math.max(yokeTop + tc + hb + 0.3, leverTop + hb + 0.3);
+    // the bushing top must also stand above the plate that carries the holding-pawl pin, or the plate would foul the spring
+    const topReq = Math.max(yokeTop + tc + hb + 0.3, leverTop + hb + 0.3, ctx.holdPinCrosses ? hPiv[0] + pinD / 2 + 1.65 : -Infinity);
     const topE = Math.max(ctx.top ?? topReq, topReq);
     const xb0 = topE - hb;                                    // bushing underside = collar stop at rest
     const capBore = cs.Do + 0.4, capOD = capBore + 1.6, capTop = 1.5;
@@ -370,21 +395,21 @@ export function designInput(ctx) {
     const By = Math.max(dStem + 3, capOD), Wy = slip + pinT + 0.3 + 2 * wall;
     // ---------------------------------------------------------- report
     rep.p(`<b>Ratchet & pawl stroke input with a spring-return push-button.</b> Each press of the button moves a plunger down by its full travel. A pin in the plunger's yoke drives a lever that pivots on the counter axis; the lever carries a spring-loaded <b>drive pawl</b> that pushes one tooth of a ${N}-tooth ratchet fixed to the units member (1/${N} rev = ${fmt(k)} count${k === 1 ? '' : 's'}). When the button is released, a helical <b>return spring</b> lifts the plunger and lever back; the drive pawl slides over the next tooth while a frame-mounted <b>holding pawl</b> stops the wheel running backwards (Norton, <i>Design of Machinery</i>, §2.18; Uicker §1.6).`);
-    rep.p(`The tooth face is undercut by angle γ so that the contact force, which acts normal to the face, has a component pulling the pawl into the root. The pawl stays engaged if the friction angle is smaller than γ:`);
-    rep.eq(`tan γ &gt; μ &nbsp;&nbsp;→&nbsp;&nbsp; γ = ${fmt(deg(r.gamma), 1)}°, &nbsp;tan γ = ${fmt(Math.tan(r.gamma), 3)} &gt; μ = ${mu}`);
-    rep.p(`Geometry: the pawl pivot sits outside the tip circle at R = ${fmt(pivR, 2)} mm and the pawl line is tangent to the root circle at the nose (cos δ = R<sub>root</sub>/R<sub>pivot</sub>), so the tooth force passes close to the pivot and the undercut pulls the pawl in. The holding pawl sits ${H.kk} teeth further round, the free position farthest from the lever and the other shafts.`);
+    rep.p(`The tooth faces are radial and the pawl nose is a wedge that seats in the root of a tooth space, with its end face flat on the tooth face. The pawl is a two-force member in compression, so the tooth force acts along the line from the contact point to the pawl pivot. The pivot is placed so that this line makes the engagement angle γ<sub>e</sub> with the face normal. The normal force then has a moment about the pivot that pulls the nose into the root, and friction on the face cannot push it out as long as:`);
+    rep.eq(`tan ${sub('γ', 'e')} &gt; μ &nbsp;&nbsp;→&nbsp;&nbsp; ${sub('γ', 'e')} = ${fmt(deg(PW.gEff), 1)}°, &nbsp;tan ${sub('γ', 'e')} = ${fmt(Math.tan(PW.gEff), 3)} &gt; μ = ${mu}`);
+    rep.p(`Geometry: the pawl pivot sits outside the tip circle at R = ${fmt(pivR, 2)} mm, ${fmt(deg(delta), 1)}° round from the tooth face it works on. The pawl's lower edge rises at ${fmt(deg(PW.psi), 1)}° to the tangent, so the body stays clear of the sloping tooth back and of the next tip. When the lever returns, the nose slides up the tooth back and the pawl swings out by up to ${fmt(deg(lift), 1)}° before it drops into the next space. The holding pawl has the same shape and sits ${H.kk} teeth further round, the free position farthest from the lever and the other shafts. At rest the lever is drawn back ${fmt(deg(over), 0)}° beyond one tooth pitch (the overtravel), so the drive pawl always drops behind the next tooth; that first ${fmt(deg(over), 0)}° of each press is free travel.`);
     rep.p(`<b>Lever and plunger kinematics.</b> The button is pressed downwards and the counter turns clockwise (seen from the drive end), so the lever's pin lies <i>behind</i> the axis. The lever swings symmetrically about the horizontal, from θ = −90° + θ<sub>s</sub>/2 to −90° − θ<sub>s</sub>/2. The pin then moves straight down by the chord of its arc and slides sideways in the yoke slot by the small sagitta. Symmetric placement halves that sideways slip and gives the same lever arm at both ends of the stroke.${blockers.length && reach === 'behind' ? ` A shaft passes through the space a straight lever would sweep, so the lever is cranked: it leaves the hub below that shaft and reaches the pin along an arc of radius L. The interference scan below confirms the clearance.` : ''}`);
     rep.eq(`${sub('θ', 's')} = ${frac('360°', 'N')} + overtravel, &nbsp; ${v('T')} = 2·${v('L')}·sin${frac(sub('θ', 's'), '2')}, &nbsp; ${sub('s', 'slip')} = ${v('L')}(1 − cos${frac(sub('θ', 's'), '2')}), &nbsp; ${sub('F', 'drive')} = ${frac(sub('T', 'units'), `η·${v('L')}·cos(${sub('θ', 's')}/2)`)}`);
     rep.table([
       ['Ratchet teeth', v('N'), N, '', '1 tooth = 1 stroke'], ['Tip radius', sub('R', 'o'), Ro, 'mm', obst.length ? 'limited by the clearance to the neighbouring shaft' : ''],
-      ['Tooth depth', v('h'), r.h, 'mm', ''], ['Face undercut', 'γ', deg(r.gamma), '°', ''],
+      ['Tooth depth', v('h'), r.h, 'mm', 'radial faces'], ['Pawl engagement angle', sub('γ', 'e'), deg(PW.gEff), '°', 'contact → pivot line against the face normal'],
       ['Lever stroke', sub('θ', 's'), deg(stroke), '°', `${fmt(deg(TAU / N), 1)}° index + ${fmt(deg(over), 0)}° overtravel`],
       ['Lever length (axis → pin)', v('L'), L, 'mm', ctx.lever ? 'user value' : (L < LT - 1e-6 ? `limited by the shaft behind the axis (≈${Tgoal} mm travel wanted)` : `for ≈${Tgoal} mm button travel`)],
       ['Button travel', v('T'), T, 'mm', 'chord 2L·sin(θs/2)'],
       ['Slip of the pin in the yoke slot', sub('s', 'slip'), slip, 'mm', 'slot length = slip + pin Ø'],
       ['Drive force at the pin (worst carry)', sub('F', 'drive'), Fdrive, 'N', 'η = 0.9'],
     ]);
-    rep.ok(selfEngage, `Pawl self-engaging: tan γ = ${fmt(Math.tan(r.gamma), 3)} > μ = ${mu}.`, `Pawl may slip out: tan γ ≤ μ. Increase the undercut angle γ.`);
+    rep.ok(selfEngage, `Pawl self-engaging: tan γe = ${fmt(Math.tan(PW.gEff), 3)} > μ = ${mu}.`, `Pawl may slip out: tan γe = ${fmt(Math.tan(PW.gEff), 3)} ≤ μ = ${mu}. The pawl pivot cannot be placed steeply enough in this space; use a lower-friction ratchet material or a larger ratchet.`);
 
     rep.p(`<b>Return spring.</b> A closed-and-ground helical compression spring sits around the plunger stem, between the top face of the guide bushing and the inside of the button cap, which is a cup that hides it. At rest the spring is preloaded to ${sub('F', '1')}, so the collar under the bushing holds the plunger against its stop and the button does not rattle. A press compresses it by the travel T to ${sub('F', '2')}. The preload must lift the plunger and lever and drag the drive pawl back over the next tooth with a safety factor of 3. A rate giving ${sub('F', '2')} ≈ ${fmt(cs.F2 / cs.F1, 1)}·${sub('F', '1')} was chosen as the shortest spring that passes every check while keeping the button under 8 N. The equations are from Shigley's <i>Mechanical Engineering Design</i>, ch. 10 (EN 13906-1 is equivalent):`);
     rep.eq(`${v('k')} = ${frac(`${v('G')}·${v('d')}<sup>4</sup>`, `8·${v('D')}<sup>3</sup>·${sub('n', 'a')}`)}, &nbsp; ${v('C')} = ${frac(v('D'), v('d'))}, &nbsp; ${sub('K', 'W')} = ${frac('4C − 1', '4C − 4')} + ${frac('0.615', 'C')}, &nbsp; τ = ${sub('K', 'W')}·${frac(`8·${v('F')}·${v('D')}`, `π·${v('d')}<sup>3</sup>`)}`);
@@ -467,7 +492,7 @@ export function designInput(ctx) {
 
     // ---------------------------------------------------------- parts
     const G_IN = 'Input stage', G_BTN = 'Push-button', G_SPR = 'Springs (purchased)';
-    out.parts.push(part('lever', 'Stroke lever', 1, 'AL6061', [feat('Lever', lever, 0, bl, [circ(ctx.dShaft / 2 + 0.05), circ(pinD / 2, piv)]), feat('Drive pin', circlePts(tipP[0], tipP[1], pinT / 2, 32), 0, zC + ty + 0.3 - zB, [], { pin: true })], { group: G_IN, table: [['Stroke', `${fmt(deg(stroke), 1)}°`], ['Lever length (axis → pin)', `${fmt(L, 2)} mm`], ['Pawl pivot pin', `Ø${pinD}`], ['Drive pin', `Ø${pinT} m6, pressed`]], notes: [blockers.length ? 'Cranked arm passes below the shaft behind the counter.' : 'Straight arm.', 'Drive pin engages the plunger yoke slot.'] }));
+    out.parts.push(part('lever', 'Stroke lever', 1, 'AL6061', [feat('Lever', lever, 0, bl, [circ(ctx.dShaft / 2 + 0.05), circ(pinD / 2, piv), circ(pinT / 2, tipP)]), feat('Drive pin', circlePts(tipP[0], tipP[1], pinT / 2, 32), 0, zC + ty + 0.3 - zB, [], { pin: true })], { group: G_IN, table: [['Stroke', `${fmt(deg(stroke), 1)}°`], ['Lever length (axis → pin)', `${fmt(L, 2)} mm`], ['Pawl pivot pin', `Ø${pinD} m6, pressed (hole H7)`], ['Drive pin', `Ø${pinT} m6, pressed (hole H7)`], ['Hub bore', `Ø${fmt(ctx.dShaft + 0.1, 2)} (turns on the shaft)`]], notes: [blockers.length ? 'Cranked arm passes below the shaft behind the counter.' : 'Straight arm.', 'Drive pin engages the plunger yoke slot.'] }));
     out.parts.push(part('pawl', 'Drive pawl', 1, 'STEEL', [feat('Pawl', pawl, 0, b, [circ(pinD / 2)])], { group: G_IN, table: [['Spring', `torsion spring TS-1, M₁ = ${fmt(Mp1, 2)} N·mm`]] }));
     out.parts.push(part('hold_pawl', 'Holding (anti-back) pawl', 1, 'STEEL', [feat('Pawl', hold, 0, b, [circ(pinD / 2)])], { group: G_IN, table: [['Spring', `torsion spring TS-1, M₁ = ${fmt(Mp1, 2)} N·mm`]], notes: ['Pivot pin fixed in the frame plate.'] }));
     const yokeOutline = roundedRect(0, yp, hy, Wy, 0.5);
@@ -489,23 +514,39 @@ export function designInput(ctx) {
     out.inst.push(inst('guide_bushing', 'guide_bushing', [xb0, yp, zc], BASIS.X, { explode: [6, 18, 0] }));
     out.inst.push(inst('return_spring', 'return_spring', [topE, yp, zc], BASIS.X, { squash: { key: 'springS' }, explode: [6, 22, 0] }));
     // ---------------------------------------------------------- extents for the frame (drive-frame units)
-    let minX = Infinity, minY = Infinity;
-    for (let j = 0; j <= 12; j++) { for (const p of xform(lever, -stroke * j / 12)) { minX = Math.min(minX, p[0]); minY = Math.min(minY, p[1]); } }
-    for (const p of [...xform(pawl, 0, piv[0], piv[1]), ...xform(hold, 0, hPiv[0], hPiv[1])]) { minX = Math.min(minX, p[0]); minY = Math.min(minY, p[1]); }
+    // swept over the whole stroke, with the pawls both seated and swung fully out
+    let minX = Infinity, minY = Infinity, maxY = -Infinity;
+    const grow = p => { minX = Math.min(minX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); };
+    for (let j = 0; j <= 12; j++) {
+      xform(lever, -stroke * j / 12).forEach(grow);
+      for (const al of [0, lift]) xform(xform(xform(pawl, al), 0, piv[0], piv[1]), -stroke * j / 12).forEach(grow);
+    }
+    for (const al of [0, lift]) xform(xform(hold, al), 0, hPiv[0], hPiv[1]).forEach(grow);
+    out.front = maxY + 0.3;
     minX = Math.min(minX, -T / 2 - hy / 2);
     minY = Math.min(minY, yp - Math.max(Wy, By, capOD) / 2);
     out.below = Math.max(ctx.Rspace, -minX + 0.3);
     out.back = -minY + 0.3;
     out.topE = topE;
-    out.holdPivot = { c: hPiv, r: pinD / 2 + 0.01 };
+    out.holdPivot = { c: hPiv, r: pinD / 2, note: `Ø${pinD} H7 hole: holding-pawl pivot pin, pressed in (m6).` };
     out.above = capInner + capTop - topE;
     out.plunger = { T, L, yp, topE, capTop: capInner + capTop, capOD, F1: cs.F1, F2: cs.F2, Fbtn: Fbtn2, spring: cs };
-    // f = fraction of the stroke cycle: 0–0.5 press (drive), 0.5–1 release (pawl lifts over the next tooth)
+    // f = fraction of the stroke cycle: 0–0.5 press (drive), 0.5–1 release (the drive pawl rides over the next tooth).
+    // adv(sp) = fraction of one tooth pitch the wheel has turned at lever position sp (the first `over` is free travel).
+    const pitchA = TAU / N, adv = sp => clamp((stroke * sp - over) / pitchA, 0, 1);
     out.kin = (unitsAngle, sp, f = 0) => {
-      const dx = L * Math.cos(thR - stroke * sp) - xPin0;
-      return { lever: -stroke * sp, pawl: f > 0.5 ? lift * Math.sin(PI * (1 - sp)) : 0, hpawl: f < 0.5 ? lift * Math.sin(PI * Math.min(1, f / 0.5)) : 0, plunger: dx, springS: (cs.L1 + dx) / cs.L1 };
+      const dx = L * Math.cos(thR - stroke * sp) - xPin0, press = f < 0.5;
+      // angular distance of each nose past the root it last left; the pawls ride on the tooth back at that position
+      const phiD = press ? Math.max(0, over - stroke * sp) : stroke * (1 - sp);
+      const phiH = press ? adv(sp) * pitchA : 0;
+      return { lever: -stroke * sp, pawl: PW.ride(phiD), hpawl: PW.ride(phiH), plunger: dx, springS: (cs.L1 + dx) / cs.L1 };
     };
-    out.ratchet = { N, stroke, T };
+    out.ratchet = { N, stroke, T, over, k: 10 / N, adv };
+    /** Position of the units member (in counts) and lever position for a display count, shared by every topology. */
+    out.strokeKin = count => {
+      const kc = 10 / N, c = count / kc, f = c - Math.floor(c), sp = f < 0.5 ? f / 0.5 : 1 - (f - 0.5) / 0.5;
+      return { u: kc * (Math.floor(c) + (f < 0.5 ? adv(sp) : 1)), sp, f };
+    };
     out.width = width;
     return out;
   }
@@ -513,15 +554,23 @@ export function designInput(ctx) {
 }
 
 /** Drive features on the units member, placed at their axial position from the drive-zone start z3. */
-export function driveFeatures(drive, z3, bore) {
+export function driveFeatures(drive, z3, bore, turn = 0) {
+  // turn: angle of the drive frame's x axis in the member's own frame (0 for the drums, 90° for the dial arbor)
+  const R = pts => (turn ? xform(pts, turn) : pts);
   const F = [];
   for (const d of drive.featuresOnDriven) {
     const z0 = z3 + (d.z0 ?? 0), z1 = z3 + (d.z1 ?? d.b + 0.4);
     if (z0 - z3 > 0.05) F.push(feat('Hub to drive gear', circlePts(0, 0, d.hubR ?? bore / 2 + 1, 64), z3, z0, [circ(bore / 2)]));
-    if (d.gear) F.push(feat(d.name, d.gear.outline(), z0, z1, [circ(bore / 2)], d.twist ? { twist: d.twist } : {}));
-    if (d.outline) F.push(feat(d.name, d.outline, z0, z1, [circ(bore / 2)]));
+    if (d.gear) F.push(feat(d.name, R(d.gear.outline()), z0, z1, [circ(bore / 2)], d.twist ? { twist: d.twist } : {}));
+    if (d.outline) F.push(feat(d.name, R(d.outline), z0, z1, [circ(bore / 2)]));
   }
   return F;
+}
+/** Outline of a D-flat bore of radius r (flat at 0.8·r from the centre, on the +x side). */
+export function dFlatPts(r) {
+  const a0 = Math.acos(0.8), pts = [];
+  for (let i = 0; i <= 60; i++) { const t = a0 + (TAU - 2 * a0) * i / 60; pts.push([r * Math.cos(t), r * Math.sin(t)]); }
+  return pts;
 }
 export function gearTable(g, b) {
   return [['Module m', fmt(g.m)], ['Teeth z', g.z], ['Pressure angle', '20°'], ['Profile shift x', fmt(g.x, 3)], ['Pitch Ø', fmt(g.dp)], ['Tip Ø', fmt(g.da)], ['Root Ø', fmt(g.df)], ['Face width', fmt(b)], ['Quality', 'ISO 1328 grade 9–10 (or VDI 2545 for plastics)']];
